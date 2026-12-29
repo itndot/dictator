@@ -35,6 +35,8 @@ public class Fg { [DllImport("user32.dll")] public static extern bool SetForegro
 '@
 $form.Add_Shown({ [Fg]::keybd_event(0x12, 0, 0, 0); [Fg]::keybd_event(0x12, 0, 2, 0); $form.Activate(); [void][Fg]::SetForegroundWindow($form.Handle); $tb.Focus(); Write-Host "form handle $($form.Handle.ToInt64()) foreground $([Fg]::GetForegroundWindow().ToInt64())" })
 $state = @{ proc = $null; started = $false; t0 = Get-Date; probed = $false }
+$state.keys = New-Object System.Collections.ArrayList
+$tb.Add_KeyDown({ param($s, $e) [void]$state.keys.Add("$($e.KeyCode)/ctrl=$($e.Control)") })
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 500
 $timer.Add_Tick({
@@ -65,6 +67,7 @@ $timer.Add_Tick({
 $timer.Start()
 [void]$form.ShowDialog()
 $got = $tb.Text
+Write-Host "keys seen by the text box: $($state.keys -join ', ')"
 Write-Host "text box contains: $got"
 Set-Content -Encoding utf8 (Join-Path $Art 'paste-textbox.txt') $got
 try { $clip = Get-Clipboard -Raw; Write-Host "clipboard after: [$clip]" } catch { Write-Host "clipboard read failed: $_" }
