@@ -1,3 +1,4 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 //! Dictator for Windows and Linux: tray + global hotkey + microphone + pill overlay + paste, on top of dictator-core.
 mod audio;
 mod autostart;

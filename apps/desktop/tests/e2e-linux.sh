@@ -67,11 +67,11 @@ xdpyinfo | grep -i -E "xtest|number of extensions" || true
 xmodmap -pm 2>/dev/null | head -12 || true
 xmodmap -pke 2>/dev/null | grep -w -E "F6|F5|F7" || true
 xdotool key --window "$WIN" F9 2>&1 | head -2 || true
-stdbuf -oL xev -root -event keyboard >"$ART/xev.log" 2>&1 & XEVPID=$!; PIDS+=($XEVPID)
+stdbuf -oL xinput test-xi2 --root >"$ART/xi.log" 2>&1 & XEVPID=$!; PIDS+=($XEVPID)
 sleep 0.5
 xdotool key F6
 sleep 1.2
-echo "--- xev saw:"; grep -E "KeyPress|KeyRelease|keycode" "$ART/xev.log" | head -6
+echo "--- xinput saw:"; grep -E "RawKey|detail|EVENT" "$ART/xi.log" | head -12
 if ! grep -q "state Idle -> Recording" "$LOG"; then
   echo "NOTE: first F6 was not seen by the app; retrying once (diagnostic)"
   cat "$LOG" | tail -5
