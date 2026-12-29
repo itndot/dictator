@@ -7,7 +7,7 @@
 /* Auto-select language: saved choice wins, otherwise browser language (ru/uk/be/kk → ru, else en). No IP lookups. */
 (function(){var cur=document.documentElement.lang,w;try{w=localStorage.getItem('dictator-lang')}catch(e){}
 if(w!=='ru'&&w!=='en'){var l=(navigator.languages&&navigator.languages[0])||navigator.language||'';w=/^(ru|uk|be|kk)/i.test(l)?'ru':'en'}
-if(w!==cur){location.replace(cur==='ru'?'en/index.html':'../index.html')}})();
+if(w!==cur){location.replace(cur==='ru'?'en/':'../')}})();
 </script>
 <title>Dictator — локальная диктовка для macOS</title>
 <meta name="description" content="Бесплатное приложение для локального распознавания речи на macOS. Нажми клавишу, скажи фразу — и текст вставится туда, где стоит курсор. Звук не уходит с Мака.">
@@ -135,7 +135,7 @@ section{padding:44px 0}
 <header>
   <img src="assets/icon.webp" width="46" height="46" alt="Иконка Dictator">
   <b>Dictator</b> <a class="by" href="https://itndot.ru" rel="noopener" aria-label="it&amp;."><span class="by-by">by</span> <span class="it">it<span class="amp">&amp;</span>.</span></a>
-  <nav class="lang" aria-label="Language"><a href="index.html" hreflang="ru" class="cur" aria-current="true" onclick="try{localStorage.setItem('dictator-lang','ru')}catch(e){}">RU</a> / <a href="en/index.html" hreflang="en" onclick="try{localStorage.setItem('dictator-lang','en')}catch(e){}">EN</a></nav>
+  <nav class="lang" aria-label="Language"><a href="./" hreflang="ru" class="cur" aria-current="true" onclick="try{localStorage.setItem('dictator-lang','ru')}catch(e){}">RU</a> / <a href="en/" hreflang="en" onclick="try{localStorage.setItem('dictator-lang','en')}catch(e){}">EN</a></nav>
 </header>
 
 <main>
