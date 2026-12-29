@@ -53,6 +53,7 @@ h1 span{background:linear-gradient(90deg,var(--c1),var(--c2));-webkit-background
 .btn:hover{transform:translateY(-1px);box-shadow:0 14px 36px rgba(255,107,82,.38)}
 .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .note{margin:14px 0 0;color:var(--muted);font-size:14.5px}
+.brew{margin:16px 0 0;font-size:14.5px;color:var(--muted)}.brew>div{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}.brew code{background:#0f1014;border:1px solid var(--line);border-radius:9px;padding:7px 12px;color:var(--text);font:13.5px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;user-select:all}.brew button{font:inherit;font-size:13px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer}.brew button:hover{border-color:rgba(255,255,255,.25)}
 .ver{margin:18px 0 0;color:var(--text);font-size:15px;font-weight:600}
 .new{margin:6px 0 0;color:var(--muted);font-size:14.5px}.new b{font-weight:600;color:#d6d2ca}.new ul{margin:4px 0 0;padding-left:18px}.new li{margin:3px 0}.new code{font-size:.92em}
 /* demo */
@@ -147,6 +148,7 @@ section{padding:44px 0}
       Download for macOS
     </a>
     <p class="note">Free · macOS 15+ · Apple Silicon<br>Intel build is experimental · <a href="https://github.com/itndot/dictator" style="color:inherit">Source code</a></p>
+    <div class="brew"><span>Or with Homebrew:</span><div><code id="brewcmd">brew install --cask itndot/tap/dictator</code><button type="button" id="copybtn" hidden data-copy="Copy" data-done="Copied">Copy</button></div></div>
     <p class="ver"><!--REL:ver-->Version 0.4.2 · December 29, 2026<!--/REL:ver--></p>
     <div class="new"><b>What's new</b><!--REL:notes--><ul><li>The interface is available in English and Russian. It follows the system language and can be switched from the "Interface language" menu without a restart. The dictation language on first launch also follows the system.</li><li>Three new sound sets — Walkie-talkie, Click and Glass — plus a silent mode. Pick one in the "Sound" menu.</li><li>A new installer: the usual drag-to-Applications window.</li></ul><!--/REL:notes--></div>
   </div>
@@ -265,6 +267,10 @@ section{padding:44px 0}
   }
   loop();
 })();
+</script>
+<script>
+(function(){var b=document.getElementById('copybtn');if(!b||!navigator.clipboard)return;b.hidden=false;
+b.addEventListener('click',function(){navigator.clipboard.writeText(document.getElementById('brewcmd').textContent).then(function(){b.textContent=b.dataset.done;setTimeout(function(){b.textContent=b.dataset.copy},1600)})})})();
 </script>
 </body>
 </html>

@@ -37,6 +37,7 @@ Audio is processed in memory and never written to disk. The log never contains r
 
 ## Install
 1. Download [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg), drag Dictator to Applications. It is signed and notarised by Apple.
+   Or with Homebrew: `brew install --cask itndot/tap/dictator`
 2. On first launch grant **Microphone** and **Accessibility** (to see the hotkey and paste text).
 3. Pick your key (below) and start talking.
 

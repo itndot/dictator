@@ -37,6 +37,7 @@
 
 ## Установка
 1. Скачай [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg), перетащи Dictator в «Программы». Подписан и нотаризован Apple.
+   Или через Homebrew: `brew install --cask itndot/tap/dictator`
 2. При первом запуске выдай **Микрофон** и **Универсальный доступ** (чтобы видеть клавишу и вставлять текст).
 3. Выбери клавишу (ниже) и говори.
 
