@@ -186,14 +186,20 @@ mod imp {
     }
 
     fn key(vk: u16, up: bool) -> INPUT {
-        INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 } } }
+        let scan = unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) } as u16;
+        INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 } } }
     }
 
+    /// Ctrl+V as four separate events a few milliseconds apart, with scan codes (closest to a physical keyboard).
     pub fn send_paste(_terminal: bool) -> Result<(), PasteError> {
         let v = b'V' as u16;
-        let inputs = [key(VK_CONTROL, false), key(v, false), key(v, true), key(VK_CONTROL, true)];
-        let n = unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<INPUT>() as i32) };
-        if n as usize == inputs.len() { Ok(()) } else { Err(PasteError::Failed(format!("SendInput injected {n}/4 (elevated window?)"))) }
+        let seq = [key(VK_CONTROL, false), key(v, false), key(v, true), key(VK_CONTROL, true)];
+        let mut sent = 0;
+        for i in &seq {
+            sent += unsafe { SendInput(1, i, std::mem::size_of::<INPUT>() as i32) } as usize;
+            std::thread::sleep(Duration::from_millis(8));
+        }
+        if sent == seq.len() { Ok(()) } else { Err(PasteError::Failed(format!("SendInput injected {sent}/4 (elevated window?)"))) }
     }
 
     pub fn work_area() -> Option<(i32, i32, i32, i32)> {

@@ -44,6 +44,10 @@ $timer.Add_Tick({
     [System.Windows.Forms.SendKeys]::SendWait('x')
     Write-Host "probe: after SendKeys the text box contains [$($tb.Text)]"
     $tb.Clear()
+    Set-Clipboard -Value 'probe-paste'
+    [System.Windows.Forms.SendKeys]::SendWait('^v')
+    Write-Host "probe: after SendKeys ^v the text box contains [$($tb.Text)]"
+    $tb.Clear()
   }
   if (-not $state.started -and ((Get-Date) - $state.t0).TotalSeconds -gt 2) {
     $state.started = $true
