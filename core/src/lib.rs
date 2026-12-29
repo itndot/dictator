@@ -3,6 +3,7 @@ pub mod capture;
 pub mod engine;
 pub mod ffi;
 pub mod machine;
+pub mod punct;
 pub mod registry;
 #[cfg(feature = "streaming")]
 pub mod intent;

@@ -149,3 +149,12 @@ pub struct DcCommand { pub kind: i32, pub arg: i32, pub arg2: i32 }
     match m.m.recents().get(i) { Some(t) => { m.recent = CString::new(t.replace('\0', "")).unwrap_or_default(); m.recent.as_ptr() } None => std::ptr::null() }
 }
 #[no_mangle] pub unsafe extern "C" fn dc_recents_clear(m: *mut DcMachine) { if let Some(m) = m.as_mut() { m.m.clear_recents(); } }
+
+// ---------- знаки препинания ----------
+thread_local! { static PUNCT_OUT: std::cell::RefCell<CString> = std::cell::RefCell::new(CString::default()); }
+/// Применяет настройки знаков препинания к итоговому тексту (бит-маска `PunctOptions::BIT_*`, 63 — «как распознано»).
+/// Указатель действителен до следующего вызова на том же потоке.
+#[no_mangle] pub unsafe extern "C" fn dc_punct_apply(text: *const c_char, bits: u32, lang: *const c_char) -> *const c_char {
+    let r = crate::punct::apply(cstr(text), &crate::punct::PunctOptions::from_bits(bits), cstr(lang));
+    PUNCT_OUT.with(|o| { *o.borrow_mut() = CString::new(r.replace('\0', "")).unwrap_or_default(); o.borrow().as_ptr() })
+}

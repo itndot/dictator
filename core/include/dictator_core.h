@@ -91,6 +91,10 @@ const char *dc_machine_text(const DcMachine *m); /* текст последне�
 size_t dc_recents_count(const DcMachine *m);
 const char *dc_recents_get(DcMachine *m, size_t i);
 void dc_recents_clear(DcMachine *m);
+
+/* знаки препинания: пост-обработка итогового текста. bits: 1 точка в конце, 2 точки между предложениями, 4 запятые,
+ * 8 ?/!, 16 тире и двоеточия, 32 заглавная в начале; 63 — «как распознано». Указатель действителен до следующего вызова на этом потоке. */
+const char *dc_punct_apply(const char *text, uint32_t bits, const char *lang);
 #ifdef __cplusplus
 }
 #endif
