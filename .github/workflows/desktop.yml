@@ -58,7 +58,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config \
             xvfb openbox xdotool x11-utils imagemagick python3-tk x11-apps \
-            pulseaudio pulseaudio-utils libasound2-plugins libxkbcommon-x11-0 xclip xinput
+            pulseaudio pulseaudio-utils libasound2-plugins libxkbcommon-x11-0 xclip xinput python3-xlib
       - run: scripts/fetch-tinyasr.sh
       - name: Models (bundled set, size and sha1 verified)
         run: MODELS_DIR=$RUNNER_TEMP/models scripts/fetch-models.sh

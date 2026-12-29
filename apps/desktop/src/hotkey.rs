@@ -159,17 +159,14 @@ mod x11 {
             // Blocks in wait_for_event: no timers, no wakeups while idle.
             std::thread::Builder::new().name("x11-hotkey".into()).spawn(move || {
                 let mut down = false;
-                let mut seen = 0u32;
                 log::info!("dictator: hotkey thread started");
                 loop {
                     let ev = match c2.wait_for_event() { Ok(e) => e, Err(e) => { log::warn!("dictator: hotkey thread stopped: {e}"); break; } };
-                    if seen < 12 { seen += 1; let d = format!("{ev:?}"); log::info!("dictator: x11 event {}", &d[..d.len().min(70)]); }
                     match ev {
                         Event::KeyPress(k) => {
                             let g = cur2.lock().unwrap();
                             if let Some(g) = g.as_ref() {
                                 let held = u16::from(k.state) & 0x00ff & !(2 | 16);
-                                log::info!("dictator: key event code {} state {:#x} (grab code {} mods {:#x})", k.detail, u16::from(k.state), g.keycode, g.mods);
                                 if k.detail == g.keycode && held == g.mods && !down { down = true; on_press(); }
                             }
                         }
@@ -185,7 +182,7 @@ mod x11 {
             let sym = keysym(&spec.key).ok_or("unknown key")?;
             let kc = keycode(&self.conn, sym).ok_or("key is not on this keyboard")?;
             let m = mask(spec);
-            log::info!("dictator: grabbing keysym {sym:#x} as keycode {kc} mods {m:#x}");
+            log::info!("dictator: grabbing hotkey (keycode {kc}, modifiers {m:#x})");
             let old = self.cur.lock().unwrap().take();
             if let Some(o) = &old { self.ungrab(o); }
             let mut ok = true;

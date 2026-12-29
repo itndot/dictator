@@ -69,13 +69,13 @@ xmodmap -pke 2>/dev/null | grep -w -E "F6|F5|F7" || true
 xdotool key --window "$WIN" F9 2>&1 | head -2 || true
 stdbuf -oL xinput test-xi2 --root >"$ART/xi.log" 2>&1 & XEVPID=$!; PIDS+=($XEVPID)
 sleep 0.5
-xdotool key F6
+python3 "$HERE/xtest_key.py" F6
 sleep 1.2
 echo "--- xinput saw:"; grep -E "RawKey|detail|EVENT" "$ART/xi.log" | head -12
 if ! grep -q "state Idle -> Recording" "$LOG"; then
   echo "NOTE: first F6 was not seen by the app; retrying once (diagnostic)"
   cat "$LOG" | tail -5
-  xdotool keydown F6; sleep 0.15; xdotool keyup F6
+  python3 "$HERE/xtest_key.py" F6
   sleep 1.2
 fi
 import -window root "$ART/screen-recording.png" 2>/dev/null || xwd -root -silent | convert xwd:- "$ART/screen-recording.png"
@@ -83,7 +83,7 @@ step "speak into the virtual microphone"
 paplay --raw --format=float32le --rate=16000 --channels=1 --device=speaker "$AUDIO" || fail "paplay"
 sleep 0.5
 step "F6 → stop"
-xdotool key F6
+python3 "$HERE/xtest_key.py" F6
 sleep 0.4
 import -window root "$ART/screen-processing.png" 2>/dev/null || true
 for i in $(seq 60); do [ -s "$W/sink.txt" ] && break; sleep 0.5; done
