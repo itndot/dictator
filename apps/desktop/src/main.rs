@@ -83,6 +83,7 @@ fn parse_args() -> Args {
             "--models-dir" => a.models_dir = it.next(),
             "--hold-ms" => a.hold_ms = it.next().and_then(|v| v.parse().ok()).unwrap_or(1200),
             "--toggle" => a.toggle = true,
+            "--press-paste" => { std::thread::sleep(Duration::from_millis(500)); let r = platform::send_paste(false); log::info!("dictator: press-paste result {r:?}"); std::process::exit(if r.is_ok() { 0 } else { 1 }); }
             "--allow-multiple" => a.multi = true,
             "--version" | "-V" => { println!("Dictator {VERSION}"); std::process::exit(0); }
             "--help" | "-h" => {

@@ -50,6 +50,12 @@ $timer.Add_Tick({
     [System.Windows.Forms.SendKeys]::SendWait('^v')
     Write-Host "probe: after SendKeys ^v the text box contains [$($tb.Text)]"
     $tb.Clear()
+    # same keystroke, but injected by dictator.exe (separate process) with SendInput
+    $pp = Start-Process -FilePath $Exe -ArgumentList '--press-paste', '--stderr-log', '--allow-multiple' -PassThru -RedirectStandardError (Join-Path $Art 'press-paste-stderr.txt')
+    [void]$pp.WaitForExit(5000)
+    Start-Sleep -Milliseconds 700
+    Write-Host "probe: after dictator --press-paste (exit $($pp.ExitCode)) the text box contains [$($tb.Text)]"
+    $tb.Clear()
   }
   if (-not $state.started -and ((Get-Date) - $state.t0).TotalSeconds -gt 2) {
     $state.started = $true
