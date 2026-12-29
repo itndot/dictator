@@ -53,6 +53,7 @@ h1{font-size:clamp(36px,6vw,62px);line-height:1.04;margin:0 0 20px;letter-spacin
 h1 span{background:linear-gradient(90deg,var(--c1),var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .lead{font-size:19px;color:#d6d2ca;margin:0 0 28px;max-width:30em}
 .btn{display:inline-flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--c1),var(--c2));color:#1a0f0b;font-weight:700;font-size:18px;text-decoration:none;padding:15px 28px;border-radius:14px;box-shadow:0 10px 30px rgba(255,107,82,.28);transition:transform .15s,box-shadow .15s}
+.other{display:flex;gap:10px;margin:14px 0 0;flex-wrap:wrap}.other a{display:inline-flex;align-items:center;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);font-weight:600;font-size:15px;padding:9px 16px;border-radius:12px;text-decoration:none}.other a:hover{background:rgba(255,255,255,.09)}.other a.first{order:-1;border-color:rgba(255,176,106,.55)}.other small{font-weight:500;color:var(--muted);margin-left:7px;font-size:12.5px}.beta{margin:10px 0 0;font-size:13.5px;color:var(--muted);max-width:34em}.beta a{color:inherit}
 .btn:hover{transform:translateY(-1px);box-shadow:0 14px 36px rgba(255,107,82,.38)}
 .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .note{margin:14px 0 0;color:var(--muted);font-size:14.5px}
@@ -151,6 +152,8 @@ section{padding:44px 0}
       Скачать для macOS
     </a>
     <p class="note">Бесплатно · macOS 15+ · Apple Silicon<br>Intel — экспериментально · <a href="https://github.com/itndot/dictator" style="color:inherit">Исходный код</a></p>
+    <div class="other"><a href="https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-windows-x64-setup.exe" data-os="win">Windows · бета</a><a href="https://github.com/itndot/dictator/releases/tag/desktop-v0.4.3-beta.1" data-os="lin">Linux · бета</a></div>
+    <p class="beta">Linux: x86_64 <a href="https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-x86_64.AppImage">AppImage</a> · <a href="https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-x86_64.deb">.deb</a> · arm64 <a href="https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-aarch64.AppImage">AppImage</a> · <a href="https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-aarch64.deb">.deb</a><br>Бета: проверена автотестами, на живых машинах — ещё нет. <a href="https://github.com/itndot/dictator/issues">Расскажите, как работает</a>.</p>
     <div class="brew"><span>Или через Homebrew:</span><div><code id="brewcmd">brew install --cask itndot/tap/dictator</code><button type="button" id="copybtn" hidden data-copy="Копировать" data-done="Скопировано">Копировать</button></div></div>
     <p class="ver"><!--REL:ver-->Версия 0.4.3 · 29 декабря 2026<!--/REL:ver--></p>
     <div class="new"><b>Что нового</b><!--REL:notes--><ul><li>Новое меню «Знаки препинания»: режимы «Как распознано», «Без точки в конце», «Без знаков» и отдельные галочки — точка в конце, точки между предложениями, запятые, ?/!, тире и двоеточия, заглавная в начале.</li><li>Числа, время, адреса, почта и сокращения («т.е.», «e.g.») остаются нетронутыми. По умолчанию всё как раньше.</li><li>Настройка общая для всех языков диктовки.</li></ul><!--/REL:notes--></div>
@@ -274,6 +277,10 @@ section{padding:44px 0}
 <script>
 (function(){var b=document.getElementById('copybtn');if(!b||!navigator.clipboard)return;b.hidden=false;
 b.addEventListener('click',function(){navigator.clipboard.writeText(document.getElementById('brewcmd').textContent).then(function(){b.textContent=b.dataset.done;setTimeout(function(){b.textContent=b.dataset.copy},1600)})})})();
+</script>
+<script>
+/* OS hint: on Windows/Linux the matching beta button goes first (no JS: macOS → Windows → Linux) */
+(function(){var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'',u=navigator.userAgent||'',k=/Win/i.test(p+u)?'win':/Linux|X11/i.test(p+u)&&!/Android/i.test(u)?'lin':'';if(k){var e=document.querySelector('.other a[data-os="'+k+'"]');if(e)e.classList.add('first')}})();
 </script>
 </body>
 </html>
