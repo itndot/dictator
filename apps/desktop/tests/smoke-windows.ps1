@@ -34,10 +34,17 @@ public class Fg { [DllImport("user32.dll")] public static extern bool SetForegro
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte sc, int flags, int extra); }
 '@
 $form.Add_Shown({ [Fg]::keybd_event(0x12, 0, 0, 0); [Fg]::keybd_event(0x12, 0, 2, 0); $form.Activate(); [void][Fg]::SetForegroundWindow($form.Handle); $tb.Focus(); Write-Host "form handle $($form.Handle.ToInt64()) foreground $([Fg]::GetForegroundWindow().ToInt64())" })
-$state = @{ proc = $null; started = $false; t0 = Get-Date }
+$state = @{ proc = $null; started = $false; t0 = Get-Date; probed = $false }
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 500
 $timer.Add_Tick({
+  if (-not $state.probed -and ((Get-Date) - $state.t0).TotalSeconds -gt 1) {
+    $state.probed = $true
+    # does synthetic keyboard input reach this window at all on this runner?
+    [System.Windows.Forms.SendKeys]::SendWait('x')
+    Write-Host "probe: after SendKeys the text box contains [$($tb.Text)]"
+    $tb.Clear()
+  }
   if (-not $state.started -and ((Get-Date) - $state.t0).TotalSeconds -gt 2) {
     $state.started = $true
     $env:DICTATOR_MODELS = $Models
