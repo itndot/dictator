@@ -41,6 +41,15 @@ WIN=$(xdotool search --name DictatorSink | head -1)
 xdotool windowactivate --sync "$WIN" 2>/dev/null || xdotool windowfocus "$WIN"
 sleep 0.5
 
+step "XTEST sanity (no Dictator yet)"
+xev -root -event keyboard >"$ART/xev-pre.log" 2>&1 & XP=$!
+sleep 0.7
+xdotool key F6
+sleep 0.5
+kill $XP 2>/dev/null || true
+grep -E "KeyPress|keycode" "$ART/xev-pre.log" | head -4 || true
+echo "xev lines: $(wc -l < "$ART/xev-pre.log")"
+
 step "start dictator"
 "$BIN" --lang ru --stderr-log >"$ART/dictator.out" 2>&1 & DPID=$!; PIDS+=($DPID)
 LOG="$XDG_DATA_HOME/Dictator/dictator.log"
