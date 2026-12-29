@@ -10,6 +10,8 @@ mod models;
 mod overlay;
 mod paste;
 mod platform;
+#[cfg(target_os = "linux")]
+mod portal;
 mod settings;
 mod sound;
 mod tokens;
@@ -41,6 +43,7 @@ enum Ev {
     DlDone(String, Result<(), String>),
     Inserted(InsertResult),
     DeviceChanged,
+    PortalReady(bool),
     Quit,
 }
 
@@ -325,8 +328,8 @@ impl App {
         m.push(Item::check("autostart", t("menuLogin"), self.cfg.autostart));
         m.push(Item::Sep);
         let key = hotkey::Spec::parse(&self.cfg.hotkey).map(|s| s.label()).unwrap_or_else(|| self.cfg.hotkey.clone());
-        if self.session == platform::Session::Wayland && !self.hotkey_ok {
-            m.push(Item::disabled(t("toggleHint")));
+        if self.session == platform::Session::Wayland {
+            m.push(Item::disabled(if self.hotkey_ok { t("keyPortal") } else { t("toggleHint") }));
         } else {
             m.push(Item::action("assign", format!("{} [{}]", t("menuAssignKey"), key)));
         }
@@ -381,7 +384,13 @@ impl App {
     fn install_hotkey(&mut self) {
         if self.args.no_hotkey { return; }
         if self.session == platform::Session::Wayland {
-            log::info!("dictator: Wayland session: no global hotkey grab; use `dictator --toggle` bound in the compositor");
+            #[cfg(target_os = "linux")]
+            {
+                let spec = hotkey::Spec::parse(&self.cfg.hotkey).or_else(|| hotkey::Spec::parse("F6")).unwrap();
+                let (p1, p2) = (self.proxy.clone(), self.proxy.clone());
+                portal::start(portal::trigger_for(&spec), move || { let _ = p1.send_event(Ev::Hotkey); }, move |ok| { let _ = p2.send_event(Ev::PortalReady(ok)); });
+            }
+            log::info!("dictator: Wayland session: trying the GlobalShortcuts portal; `dictator --toggle` always works");
             return;
         }
         let px = self.proxy.clone();
@@ -552,6 +561,7 @@ impl ApplicationHandler<Ev> for App {
                 }
                 InsertResult::Failed => { self.note_copy_only = true; self.dispatch(Event::FocusChanged); }
             },
+            Ev::PortalReady(ok) => { self.hotkey_ok = ok; self.refresh_tray(); }
             Ev::Quit => { el.exit(); }
         }
         self.finish_frame(el);

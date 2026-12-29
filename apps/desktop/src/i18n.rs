@@ -54,6 +54,7 @@ static S: &[(&str, &str, &str)] = &[
     ("learnReject", "Эта клавиша печатает текст — добавь Ctrl, Alt или Win или выбери другую", "This key types text — add Ctrl, Alt or Win, or pick another"),
     ("learnFail", "Эту клавишу не удалось занять — выбери другую", "Could not grab this key — pick another"),
     ("aboutText", "Dictator by it&. — локальная диктовка. Аудио и текст не покидают компьютер.", "Dictator by it&. — local dictation. Audio and text never leave this computer."),
+    ("keyPortal", "Клавиша: задаётся системой (портал Wayland)", "Key: managed by the system (Wayland portal)"),
     ("toggleHint", "Wayland: привяжи в системных настройках комбинацию к команде «dictator --toggle»", "Wayland: bind a shortcut to the command “dictator --toggle” in system settings"),
 ];
 
