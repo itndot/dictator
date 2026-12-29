@@ -1,23 +1,19 @@
 #!/usr/bin/env bash
-# Заливка обновлений Dictator на раздачу (dl.itndot.ru).
-# Использование: scripts/publish.sh [папка-источник]   (по умолчанию ../dist)
-# Сначала бинарники, appcast.xml — последним.
+# Заливка на раздачу (dl.itndot.ru) после scripts/release.sh: appcast.xml, описание версии и лендинг (site/).
+# DMG там больше не лежат (новые версии — в GitHub Releases); старые файлы на сервере остаются как есть.
+# Использование: scripts/publish.sh   (адрес сервера — scripts/publish.conf, см. publish.conf.example)
 set -euo pipefail
-SRC="${1:-$(cd "$(dirname "$0")/.." && pwd)/dist}"
-CONF="$(cd "$(dirname "$0")" && pwd)/publish.conf"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+CONF="$ROOT/scripts/publish.conf"
 [ -f "$CONF" ] && source "$CONF"
 HOST="${DL_HOST:?задай DL_HOST в scripts/publish.conf (см. publish.conf.example)}"
 DEST="${DL_DEST:?задай DL_DEST в scripts/publish.conf}"
-[ -d "$SRC" ] || { echo "нет папки $SRC" >&2; exit 1; }
-SRC="${SRC%/}/"
 RS=(rsync -rltv --partial -e ssh)
-echo "==> бинарники"
-"${RS[@]}" --exclude='appcast.xml' "$SRC" "$HOST:$DEST"
-if [ -f "${SRC}appcast.xml" ]; then
-  echo "==> appcast.xml (последним)"
-  "${RS[@]}" "${SRC}appcast.xml" "$HOST:$DEST"
-else
-  echo "appcast.xml не найден — залиты только файлы" >&2
-fi
+echo "==> лендинг (site/)"
+"${RS[@]}" "$ROOT/site/" "$HOST:$DEST"
+echo "==> описания версий"
+"${RS[@]}" --include='*.md' --exclude='*' "$ROOT/dist/" "$HOST:$DEST"
+echo "==> appcast.xml (последним)"
+"${RS[@]}" "$ROOT/dist/appcast.xml" "$HOST:$DEST"
 ssh "$HOST" "chmod -R a+rX $DEST"
-echo "готово: см. FEED_URL в apps/macos/update.conf"
+echo "готово: https://dl.itndot.ru/dictator/"
