@@ -1,0 +1,4 @@
+module CDictatorCore {
+    header "dictator_core.h"
+    export *
+}

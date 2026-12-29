@@ -1,0 +1,31 @@
+# build outputs
+build/
+dist/
+core/target/
+.DS_Store
+
+# downloaded dependencies and models
+vendor/sparkle/
+*.tzf
+*.tzf.gz
+*.tzf.part
+*.onnx
+*.tpar
+tinylid.bin
+
+# local configuration (identities, hosts)
+apps/macos/signing.conf
+scripts/publish.conf
+
+
+# test audio: only the two small clips used by core/tests/regression.rs are tracked
+testdata/*
+!testdata/ru1.f32
+!testdata/ja1.f32
+!testdata/README.md
+
+# icon/tray design candidates: only the chosen ones are tracked
+assets/icon-candidates/*
+!assets/icon-candidates/d-mono1.png
+assets/tray-candidates/*
+!assets/tray-candidates/1-cap-*.svg

@@ -1,0 +1,97 @@
+/* dictator-core: стабильный C API платформенно-независимого ядра Dictator.
+ * Потоки: engine — с одного потока за раз; capture push_* — из аудио-потока (без аллокаций/блокировок),
+ * read — после остановки аудио; machine — с одного (главного) потока. */
+#ifndef DICTATOR_CORE_H
+#define DICTATOR_CORE_H
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+uint32_t dc_version(void);
+
+/* реестр языков (код — тот, что принимает tinyasr; модель — имя файла .tzf в каталоге моделей) */
+uint32_t dc_lang_count(void);
+const char *dc_lang_code(uint32_t i);
+const char *dc_lang_model_file(uint32_t i);
+const char *dc_lang_name_ru(uint32_t i);
+const char *dc_lang_name_en(uint32_t i);
+int32_t dc_lang_region(uint32_t i);      /* 0 Европа, 1 Азия, 2 Ближний Восток и Африка, 3 Америка и Океания */
+int32_t dc_lang_find(const char *code);  /* индекс или -1; "uz" -> первый вариант */
+
+/* распознавание */
+typedef struct DcEngine DcEngine;
+DcEngine *dc_engine_new(const char *models_dir);
+void dc_engine_free(DcEngine *e);
+void dc_engine_add_dir(DcEngine *e, const char *dir);   /* доп. каталог моделей (после основного) */
+int32_t dc_engine_has_model(const DcEngine *e, const char *lang);
+void dc_engine_set_threads(DcEngine *e, uint32_t n);
+double dc_engine_load(DcEngine *e, const char *lang, char *err, size_t err_len); /* секунды; -1 ошибка */
+void dc_engine_unload(DcEngine *e);
+int32_t dc_engine_is_loaded(const DcEngine *e);
+const char *dc_engine_loaded_file(DcEngine *e);
+const char *dc_engine_transcribe(DcEngine *e, const char *lang, const float *pcm, size_t n, char *err, size_t err_len);
+
+/* захват: микс каналов, RMS, ресемплинг в 16 кГц, lock-free ring */
+typedef struct Capture DcCapture;
+DcCapture *dc_capture_new(double input_rate, uint32_t channels, uint32_t max_seconds);
+void dc_capture_free(DcCapture *c);
+void dc_capture_push_planar(DcCapture *c, const float *const *chans, uint32_t n_chans, size_t frames);
+void dc_capture_push_interleaved(DcCapture *c, const float *data, uint32_t channels, size_t frames);
+float dc_capture_level(const DcCapture *c);
+size_t dc_capture_available(const DcCapture *c);
+int32_t dc_capture_limit_reached(const DcCapture *c);
+size_t dc_capture_read(const DcCapture *c, float *out, size_t max);
+
+/* машина состояний */
+typedef struct DcMachine DcMachine;
+typedef struct { int32_t kind, arg, arg2; } DcCommand;
+#define DC_STATE_IDLE 0
+#define DC_STATE_RECORDING 1
+#define DC_STATE_FINALIZING 2
+#define DC_STATE_INSERTING 3
+#define DC_EV_HOTKEY 0
+#define DC_EV_AUDIO_STARTED 1
+#define DC_EV_AUDIO_FAILED 2
+#define DC_EV_DEVICE_CHANGED 3
+#define DC_EV_LIMIT_REACHED 4
+#define DC_EV_RECOGNIZED 5
+#define DC_EV_FAILED 6
+#define DC_EV_FOCUS_CHANGED 7
+#define DC_EV_INSERTED 8
+#define DC_EV_SECURE_FIELD 9
+#define DC_CMD_START_AUDIO 0
+#define DC_CMD_STOP_AUDIO 1
+#define DC_CMD_SHOW_OVERLAY 2
+#define DC_CMD_HIDE_OVERLAY 3
+#define DC_CMD_INSERT_TEXT 4
+#define DC_CMD_COPY_TEXT 5
+#define DC_CMD_PLAY_SOUND 6
+#define DC_OV_RECORDING 0
+#define DC_OV_PROCESSING 1
+#define DC_OV_SUCCESS 2
+#define DC_OV_FOCUS_CHANGED 3
+#define DC_OV_ERROR 4
+#define DC_OV_LOADING 5
+#define DC_OV_CANCELLED 6
+#define DC_OV_SECURE_FIELD 7
+#define DC_ERR_GENERIC 0
+#define DC_ERR_MIC_DENIED 1
+#define DC_ERR_ACCESS_DENIED 2
+#define DC_ERR_NO_SPEECH 3
+#define DC_SND_START 0
+#define DC_SND_STOP 1
+#define DC_SND_ERROR 2
+DcMachine *dc_machine_new(void);
+void dc_machine_free(DcMachine *m);
+int32_t dc_machine_state(const DcMachine *m);
+void dc_machine_set_model_loading(DcMachine *m, int32_t v);
+size_t dc_machine_handle(DcMachine *m, int32_t event, int32_t arg, const char *text, DcCommand *out, size_t max);
+const char *dc_machine_text(const DcMachine *m); /* текст последней INSERT_TEXT/COPY_TEXT */
+size_t dc_recents_count(const DcMachine *m);
+const char *dc_recents_get(DcMachine *m, size_t i);
+void dc_recents_clear(DcMachine *m);
+#ifdef __cplusplus
+}
+#endif
+#endif

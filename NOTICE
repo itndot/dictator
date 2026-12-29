@@ -1,0 +1,13 @@
+Dictator — диктовка голосом, полностью локально.
+Copyright © 2026 it&.
+Лицензия: GNU GPL v3 (см. файл LICENSE).
+
+Используемые компоненты и данные
+- tinyasr (https://github.com/dkaraush/tinyasr), Telegram — библиотека распознавания речи и модели TinyASR (.tzf, tinypar, tinylid).
+  Лицензия: GNU General Public License v3.0 or later.
+- Обучающие данные моделей: YODAS v3 (ESPnet, https://huggingface.co/datasets/espnet/yodas3), лицензия CC BY 3.0
+  (https://creativecommons.org/licenses/by/3.0/): корпус аудио YouTube под Creative Commons; атрибуция по источникам — в карточке датасета.
+- Silero VAD (https://github.com/snakers4/silero-vad), Silero Team — детектор речи (silero_vad.onnx). Лицензия: MIT.
+- Sparkle (https://sparkle-project.org), Sparkle Project — автообновление приложения. Лицензия: MIT.
+
+Если вы распространяете Dictator (приложение вместе с tinyasr и моделями), GPL-3.0 требует предоставлять получателям исходный код.

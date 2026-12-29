@@ -1,0 +1,151 @@
+//! Стабильный C API (include/dictator_core.h). Все строки — UTF-8; возвращённые указатели действительны
+//! до следующего вызова на том же объекте (если не сказано иное).
+#![allow(clippy::missing_safety_doc)]
+use crate::capture::Capture;
+use crate::engine::Engine;
+use crate::machine::*;
+use crate::registry;
+use std::ffi::{c_char, CStr, CString};
+use std::sync::OnceLock;
+
+unsafe fn cstr<'a>(p: *const c_char) -> &'a str {
+    if p.is_null() { "" } else { CStr::from_ptr(p).to_str().unwrap_or("") }
+}
+unsafe fn put_err(e: &str, err: *mut c_char, len: usize) {
+    if err.is_null() || len == 0 { return; }
+    let mut n = e.len().min(len - 1);
+    while !e.is_char_boundary(n) { n -= 1; }
+    std::ptr::copy_nonoverlapping(e.as_ptr(), err as *mut u8, n);
+    *err.add(n) = 0;
+}
+
+// ---------- реестр языков ----------
+struct LangC { code: CString, file: CString, ru: CString, en: CString }
+fn table() -> &'static Vec<LangC> {
+    static T: OnceLock<Vec<LangC>> = OnceLock::new();
+    T.get_or_init(|| registry::LANGS.iter().map(|l| LangC {
+        code: CString::new(l.code).unwrap(), file: CString::new(l.file).unwrap(),
+        ru: CString::new(l.name_ru).unwrap(), en: CString::new(l.name_en).unwrap(),
+    }).collect())
+}
+#[no_mangle] pub extern "C" fn dc_version() -> u32 { 1 }
+#[no_mangle] pub extern "C" fn dc_lang_count() -> u32 { registry::LANGS.len() as u32 }
+#[no_mangle] pub extern "C" fn dc_lang_code(i: u32) -> *const c_char { table().get(i as usize).map_or(std::ptr::null(), |l| l.code.as_ptr()) }
+#[no_mangle] pub extern "C" fn dc_lang_model_file(i: u32) -> *const c_char { table().get(i as usize).map_or(std::ptr::null(), |l| l.file.as_ptr()) }
+#[no_mangle] pub extern "C" fn dc_lang_name_ru(i: u32) -> *const c_char { table().get(i as usize).map_or(std::ptr::null(), |l| l.ru.as_ptr()) }
+#[no_mangle] pub extern "C" fn dc_lang_name_en(i: u32) -> *const c_char { table().get(i as usize).map_or(std::ptr::null(), |l| l.en.as_ptr()) }
+/// 0 = Европа, 1 = Азия, 2 = Ближний Восток и Африка, 3 = Америка и Океания
+#[no_mangle] pub extern "C" fn dc_lang_region(i: u32) -> i32 { registry::LANGS.get(i as usize).map_or(-1, |l| l.region as i32) }
+#[no_mangle] pub unsafe extern "C" fn dc_lang_find(code: *const c_char) -> i32 {
+    let c = cstr(code);
+    registry::find(c).and_then(|e| registry::LANGS.iter().position(|l| l.code == e.code)).map_or(-1, |i| i as i32)
+}
+
+// ---------- движок распознавания ----------
+pub struct DcEngine { e: Engine, out: CString, file: CString }
+impl DcEngine { pub(crate) fn engine_mut(&mut self) -> &mut Engine { &mut self.e } }
+#[no_mangle] pub unsafe extern "C" fn dc_engine_new(models_dir: *const c_char) -> *mut DcEngine {
+    Box::into_raw(Box::new(DcEngine { e: Engine::new(cstr(models_dir)), out: CString::default(), file: CString::default() }))
+}
+/// Дополнительный каталог поиска моделей (после основного).
+#[no_mangle] pub unsafe extern "C" fn dc_engine_add_dir(e: *mut DcEngine, dir: *const c_char) { if let Some(e) = e.as_mut() { e.e.add_dir(cstr(dir)); } }
+/// 1, если файл модели языка и VAD есть на диске.
+#[no_mangle] pub unsafe extern "C" fn dc_engine_has_model(e: *const DcEngine, lang: *const c_char) -> i32 { e.as_ref().map_or(0, |e| e.e.has_model(cstr(lang)) as i32) }
+#[no_mangle] pub unsafe extern "C" fn dc_engine_free(e: *mut DcEngine) { if !e.is_null() { drop(Box::from_raw(e)); } }
+#[no_mangle] pub unsafe extern "C" fn dc_engine_set_threads(e: *mut DcEngine, n: u32) { if let Some(e) = e.as_mut() { e.e.set_threads(n as usize); } }
+/// Секунды загрузки (0 — уже загружена) или -1 при ошибке (причина в err).
+#[no_mangle] pub unsafe extern "C" fn dc_engine_load(e: *mut DcEngine, lang: *const c_char, err: *mut c_char, err_len: usize) -> f64 {
+    let Some(e) = e.as_mut() else { return -1.0 };
+    match e.e.load(cstr(lang)) { Ok(t) => t, Err(m) => { put_err(&m, err, err_len); -1.0 } }
+}
+#[no_mangle] pub unsafe extern "C" fn dc_engine_unload(e: *mut DcEngine) { if let Some(e) = e.as_mut() { e.e.unload(); } }
+#[no_mangle] pub unsafe extern "C" fn dc_engine_is_loaded(e: *const DcEngine) -> i32 { e.as_ref().map_or(0, |e| e.e.is_loaded() as i32) }
+#[no_mangle] pub unsafe extern "C" fn dc_engine_loaded_file(e: *mut DcEngine) -> *const c_char {
+    let Some(e) = e.as_mut() else { return std::ptr::null() };
+    e.file = CString::new(e.e.loaded_file()).unwrap_or_default();
+    e.file.as_ptr()
+}
+/// Финальное распознавание. NULL при ошибке. Строка живёт до следующего вызова на этом движке.
+#[no_mangle] pub unsafe extern "C" fn dc_engine_transcribe(e: *mut DcEngine, lang: *const c_char, pcm: *const f32, n: usize, err: *mut c_char, err_len: usize) -> *const c_char {
+    let Some(e) = e.as_mut() else { return std::ptr::null() };
+    let pcm: &[f32] = if pcm.is_null() || n == 0 { &[] } else { std::slice::from_raw_parts(pcm, n) };
+    match e.e.transcribe(cstr(lang), pcm) {
+        Ok(t) => { e.out = CString::new(t.replace('\0', "")).unwrap_or_default(); e.out.as_ptr() }
+        Err(m) => { put_err(&m, err, err_len); std::ptr::null() }
+    }
+}
+
+// ---------- захват ----------
+/// input_rate/channels — формат, в котором платформа отдаёт звук; max_seconds — лимит записи.
+#[no_mangle] pub extern "C" fn dc_capture_new(input_rate: f64, channels: u32, max_seconds: u32) -> *mut Capture {
+    Box::into_raw(Box::new(Capture::new(input_rate, channels, max_seconds)))
+}
+#[no_mangle] pub unsafe extern "C" fn dc_capture_free(c: *mut Capture) { if !c.is_null() { drop(Box::from_raw(c)); } }
+/// Из аудио-колбэка: без аллокаций и блокировок. chans — массив из channels указателей на frames сэмплов.
+#[no_mangle] pub unsafe extern "C" fn dc_capture_push_planar(c: *mut Capture, chans: *const *const f32, n_chans: u32, frames: usize) {
+    let Some(c) = c.as_mut() else { return };
+    let mut arr: [&[f32]; 8] = [&[]; 8];
+    let k = (n_chans as usize).min(8);
+    for (i, a) in arr.iter_mut().enumerate().take(k) { *a = std::slice::from_raw_parts(*chans.add(i), frames); }
+    c.push_planar(&arr[..k], frames);
+}
+#[no_mangle] pub unsafe extern "C" fn dc_capture_push_interleaved(c: *mut Capture, data: *const f32, channels: u32, frames: usize) {
+    let Some(c) = c.as_mut() else { return };
+    c.push_interleaved(std::slice::from_raw_parts(data, frames * channels as usize), frames);
+}
+#[no_mangle] pub unsafe extern "C" fn dc_capture_level(c: *const Capture) -> f32 { c.as_ref().map_or(0.0, |c| c.level()) }
+#[no_mangle] pub unsafe extern "C" fn dc_capture_available(c: *const Capture) -> usize { c.as_ref().map_or(0, |c| c.available()) }
+#[no_mangle] pub unsafe extern "C" fn dc_capture_limit_reached(c: *const Capture) -> i32 { c.as_ref().map_or(0, |c| c.limit_reached() as i32) }
+/// Читает накопленное (после остановки аудио). Возвращает число прочитанных сэмплов.
+#[no_mangle] pub unsafe extern "C" fn dc_capture_read(c: *const Capture, out: *mut f32, max: usize) -> usize {
+    match c.as_ref() { Some(c) if !out.is_null() => c.read(std::slice::from_raw_parts_mut(out, max)), _ => 0 }
+}
+
+// ---------- машина состояний ----------
+pub struct DcMachine { m: Machine, text: CString, recent: CString }
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct DcCommand { pub kind: i32, pub arg: i32, pub arg2: i32 }
+// kind: 0 START_AUDIO, 1 STOP_AUDIO, 2 SHOW_OVERLAY(arg=OverlayKind, arg2=ErrorCode), 3 HIDE_OVERLAY, 4 INSERT_TEXT, 5 COPY_TEXT, 6 PLAY_SOUND(arg=Sound)
+#[no_mangle] pub extern "C" fn dc_machine_new() -> *mut DcMachine {
+    Box::into_raw(Box::new(DcMachine { m: Machine::new(), text: CString::default(), recent: CString::default() }))
+}
+#[no_mangle] pub unsafe extern "C" fn dc_machine_free(m: *mut DcMachine) { if !m.is_null() { drop(Box::from_raw(m)); } }
+#[no_mangle] pub unsafe extern "C" fn dc_machine_state(m: *const DcMachine) -> i32 { m.as_ref().map_or(0, |m| m.m.state() as i32) }
+#[no_mangle] pub unsafe extern "C" fn dc_machine_set_model_loading(m: *mut DcMachine, v: i32) { if let Some(m) = m.as_mut() { m.m.model_loading = v != 0; } }
+/// event: 0 HOTKEY, 1 AUDIO_STARTED, 2 AUDIO_FAILED(arg=ErrorCode), 3 DEVICE_CHANGED, 4 LIMIT_REACHED,
+///        5 RECOGNIZED(text), 6 FAILED(arg=ErrorCode), 7 FOCUS_CHANGED, 8 INSERTED, 9 SECURE_FIELD.
+/// Возвращает число команд, записанных в out (не более max). Текст INSERT_TEXT/COPY_TEXT — dc_machine_text().
+#[no_mangle] pub unsafe extern "C" fn dc_machine_handle(m: *mut DcMachine, event: i32, arg: i32, text: *const c_char, out: *mut DcCommand, max: usize) -> usize {
+    let Some(m) = m.as_mut() else { return 0 };
+    let code = |a: i32| match a { 1 => ErrorCode::MicDenied, 2 => ErrorCode::AccessDenied, 3 => ErrorCode::NoSpeech, _ => ErrorCode::Generic };
+    let ev = match event {
+        0 => Event::Hotkey, 1 => Event::AudioStarted, 2 => Event::AudioFailed(code(arg)), 3 => Event::DeviceChanged,
+        4 => Event::LimitReached, 5 => Event::Recognized(cstr(text).to_string()), 6 => Event::Failed(code(arg)),
+        7 => Event::FocusChanged, 8 => Event::Inserted, 9 => Event::SecureField, _ => return 0,
+    };
+    let cmds = m.m.handle(ev);
+    let mut n = 0;
+    for c in cmds {
+        if n >= max { break; }
+        let d = match c {
+            Command::StartAudio => DcCommand { kind: 0, ..Default::default() },
+            Command::StopAudio => DcCommand { kind: 1, ..Default::default() },
+            Command::ShowOverlay(k, e) => DcCommand { kind: 2, arg: k as i32, arg2: e as i32 },
+            Command::HideOverlay => DcCommand { kind: 3, ..Default::default() },
+            Command::InsertText(t) => { m.text = CString::new(t.replace('\0', "")).unwrap_or_default(); DcCommand { kind: 4, ..Default::default() } }
+            Command::CopyText(t) => { m.text = CString::new(t.replace('\0', "")).unwrap_or_default(); DcCommand { kind: 5, ..Default::default() } }
+            Command::PlaySound(s) => DcCommand { kind: 6, arg: s as i32, arg2: 0 },
+        };
+        *out.add(n) = d;
+        n += 1;
+    }
+    n
+}
+#[no_mangle] pub unsafe extern "C" fn dc_machine_text(m: *const DcMachine) -> *const c_char { m.as_ref().map_or(std::ptr::null(), |m| m.text.as_ptr()) }
+#[no_mangle] pub unsafe extern "C" fn dc_recents_count(m: *const DcMachine) -> usize { m.as_ref().map_or(0, |m| m.m.recents().len()) }
+#[no_mangle] pub unsafe extern "C" fn dc_recents_get(m: *mut DcMachine, i: usize) -> *const c_char {
+    let Some(m) = m.as_mut() else { return std::ptr::null() };
+    match m.m.recents().get(i) { Some(t) => { m.recent = CString::new(t.replace('\0', "")).unwrap_or_default(); m.recent.as_ptr() } None => std::ptr::null() }
+}
+#[no_mangle] pub unsafe extern "C" fn dc_recents_clear(m: *mut DcMachine) { if let Some(m) = m.as_mut() { m.m.clear_recents(); } }

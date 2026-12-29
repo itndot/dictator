@@ -1,0 +1,86 @@
+<p align="center"><img src="docs/media/icon.png" width="96" alt="Dictator icon"></p>
+<h1 align="center">Dictator</h1>
+<p align="center"><i>by it&amp;.</i></p>
+<p align="center"><b>Local push-to-talk dictation for macOS.</b> Press a key, speak, press again — the text appears where your cursor is. Nothing leaves your Mac.</p>
+<p align="center">
+  <a href="https://dl.itndot.ru/dictator/Dictator.dmg"><b>⬇ Download for macOS</b></a> · <a href="https://dl.itndot.ru/dictator/">Website</a> · <a href="README.ru.md">Русский</a>
+</p>
+<p align="center">
+  <img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue">
+  <img alt="Platform: macOS 15+" src="https://img.shields.io/badge/platform-macOS%2015%2B-lightgrey">
+</p>
+<p align="center"><img src="docs/media/demo.gif" width="480" alt="The recording pill and text being inserted"></p>
+
+## Why
+The built-in macOS dictation struggles with fast Russian speech mixed with English terms. Dictator runs the open [TinyASR](https://github.com/dkaraush/tinyasr) models (Telegram) fully on your Mac and pastes the result into whatever field has focus. It lives in the menu bar and, when idle, does nothing.
+
+## What it does
+- One hotkey: press → a small pill with live level waves appears at the bottom of the screen → speak → press again → the text is pasted into the active field.
+- Dozens of languages (38 models; Russian and English out of the box, dozens more on demand — downloaded when you pick them). One language is active at a time; there is no automatic language detection yet.
+- Punctuation, capitalisation and paragraphs come from the model.
+- Menu-bar menu: language, "Recent" dictations (last 10, kept in RAM only), spacing and sounds, launch at login, key assignment, update check.
+- Your clipboard is saved before pasting and restored afterwards; password fields are never pasted into (the text is copied instead).
+- Self-updating through [Sparkle](https://sparkle-project.org) and a "Collect report" button for bug reports (a zip with the log, no network).
+
+## Numbers (with caveats)
+Measured by the author on an M1 Max with 8 threads, the bundled Russian/English model:
+- ≈ 0.2 s to recognise 10 s of speech, ≈ 0.9 s for 60 s.
+- 0.0 % CPU and 0 wakeups per second while idle (`top`, app idle, model loaded); the model is unloaded after 10 idle minutes.
+- ≈ 70 MB memory footprint with the model loaded.
+
+Your results will differ on other hardware. Intel Macs were not measured.
+
+## Privacy
+Audio is processed in memory and never written to disk. The log never contains recognised text, clipboard contents or letter/digit key codes. The network is used only for (1) the once-a-day update check and (2) downloading a model for a language you select, from a pinned tinyasr commit, size- and hash-verified.
+
+## Install
+1. Download [Dictator.dmg](https://dl.itndot.ru/dictator/Dictator.dmg), drag Dictator to Applications. It is signed and notarised by Apple.
+2. On first launch grant **Microphone** and **Accessibility** (to see the hotkey and paste text).
+3. Pick your key (below) and start talking.
+
+## Hotkey
+F6 is the default, but on a MacBook the F5/F6 keys belong to the system (dictation / Focus), and macOS does not hand them to apps. Open menu → **Assign key…** and press something else:
+- a **right ⌥** or **right ⌘** pressed on its own (tap and release),
+- the **backtick `** key (it stops typing its character while Dictator runs),
+- any combination with ⌃, ⌥ or ⌘ (for example ⌥+`),
+- function keys on external keyboards.
+
+Plain letters, digits, Space, Return, Tab and Delete are rejected on purpose. ⌃⌥Space always works as a fallback. If a password field (or a program like Terminal) turns on macOS "secure input", global keys are blocked system-wide; the menu then shows which program holds it.
+
+## Honest limitations
+- macOS 15 or newer. Apple Silicon is what it is built and tested on; a universal (Intel) build is produced but has not been tested on Intel hardware.
+- Recognition happens once, after you stop (no live preview). Recordings are limited to 15 minutes.
+- The models are good, not perfect: IT jargon and proper names can be mangled.
+- Needs Accessibility to catch the hotkey and paste. Pasting is a simulated ⌘V.
+- Windows and Linux ports are **not** implemented; only the groundwork exists (see below).
+
+## Build from source
+Requirements: macOS 15+, Xcode command-line tools (Swift), Rust via [rustup](https://rustup.rs), Python 3.
+```sh
+git clone https://github.com/itndot/dictator
+cd dictator
+scripts/fetch-tinyasr.sh     # tinyasr sources at the pinned commit (no models, ~1 MB)
+scripts/fetch-sparkle.sh     # Sparkle 2.x framework (checksum verified)
+scripts/fetch-models.sh      # bundled models (~46 MB) → ~/Library/Application Support/Dictator/models
+(cd core && cargo test --release)
+apps/macos/build.sh          # → build/Dictator.app (ad-hoc signed)
+apps/macos/run-tests.sh
+```
+An ad-hoc signature changes with every build, so macOS asks for Microphone/Accessibility again after each rebuild. To avoid that, copy `apps/macos/signing.conf.example` to `signing.conf` and put your own Developer ID identity in it. Releasing: [docs/RELEASE.md](docs/RELEASE.md).
+
+## Architecture in five lines
+1. `core/` — Rust crate `dictator-core`: capture ring buffer, resampler, recognition engine over tinyasr, language registry, state machine; C API in `core/include/`.
+2. `apps/macos/` — Swift/AppKit shell: hotkey tap, audio, overlay, paste, updates.
+3. `design/tokens.json` — shared sizes, colours, timings and strings for every shell.
+4. The state machine turns shell events into commands, so a new platform only implements the shell ([docs/PORTING.md](docs/PORTING.md)).
+5. Idle is free by design: no timers or polling, microphone closed. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DESIGN.md](docs/DESIGN.md).
+
+## Credits and licences
+- [tinyasr](https://github.com/dkaraush/tinyasr) and the TinyASR models — Telegram, GPL-3.0-or-later. The models were trained primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
+- [Silero VAD](https://github.com/snakers4/silero-vad) — MIT.
+- [Sparkle](https://sparkle-project.org) — MIT.
+
+Dictator is licensed under the **GNU GPL v3** — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+Made by it&amp;.

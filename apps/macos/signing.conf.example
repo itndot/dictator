@@ -1,0 +1,3 @@
+# Скопируй в signing.conf (файл в .gitignore) и подставь SHA-1 своего сертификата "Developer ID Application: …"
+# (security find-identity -v -p codesigning). Без signing.conf сборка подписывается ad-hoc ("-").
+SIGN_IDENTITY=0000000000000000000000000000000000000000

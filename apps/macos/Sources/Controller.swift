@@ -1,0 +1,207 @@
+import AppKit
+import AVFoundation
+import CDictatorCore
+
+/// Исполняет команды ядра (dictator-core). Логики состояний здесь нет.
+final class Controller {
+    let machine = CoreMachine()
+    let audio = AudioCapture()
+    let overlay = OverlayPanel()
+    let engine = CoreEngine(modelsDir: Settings.modelsDir.path)
+    let asrQueue = DispatchQueue(label: "asr", qos: .userInitiated)
+    var target: InsertTarget?
+    var onStateChange: (() -> Void)?
+    var onNeedPermissions: (() -> Void)?
+    private var unloadTimer: DispatchSourceTimer?
+    private var coldLoadSeconds: Double = 0
+    private(set) var loadingText: String? { didSet { onStateChange?() } }
+    private var sounds: [String: NSSound] = [:]
+    private var recStart: Date?
+
+    init() {
+        if let b = Bundle.main.resourceURL?.appendingPathComponent("models").path { engine.addDir(b) }   // модели из бандла (ru/en/uk) — запасной каталог
+        overlay.levelProvider = { [weak self] in self?.audio.level ?? 0 }
+        audio.onLimit = { [weak self] in self?.send(DC_EV_LIMIT_REACHED) }
+        audio.onConfigChange = { [weak self] in
+            if self?.machine.state == DC_STATE_RECORDING { self?.send(DC_EV_DEVICE_CHANGED) }
+        }
+    }
+
+    var state: Int32 { machine.state }
+
+    // MARK: модель
+    func preloadModel() {
+        let lang = Settings.language
+        machine.modelLoading = true; loadingText = T.Strings.menuLoading
+        asrQueue.async { [self] in
+            let (t, err) = engine.load(lang)
+            DispatchQueue.main.async {
+                if let t, t > 0 { self.coldLoadSeconds = t; AppLog.i("модель загружена: \(lang), \(String(format: "%.2f", t)) с") }
+                self.machine.modelLoading = false; self.loadingText = nil
+                if t == nil { AppLog.e("модель не загрузилась: \(lang): \(err)") }
+            }
+        }
+    }
+    private var downloader: ModelDownloader?
+
+    /// Выбор языка: если модели нет ни в Application Support, ни в бандле — докачка с плашкой; язык меняется только после успеха.
+    func selectLanguage(_ code: String) {
+        guard downloader == nil else { return }
+        let info = CoreRegistry.info(code)
+        if engine.hasModel(code), !(info.map { ModelDownloader.isStale(file: $0.file) } ?? false) { Settings.language = code; preloadModel(); return }
+        guard let info else { return }
+        let d = ModelDownloader(); downloader = d
+        let mb = (ModelDownloader.manifest?.files[info.file + ".gz"]?.size).map { String($0 / 1_000_000) + " МБ" } ?? "?"
+        AppLog.i("докачка модели: \(code) (\(info.file), ~\(mb)) начата")
+        machine.modelLoading = true; loadingText = T.Strings.downloading
+        overlay.show(.loading(T.Strings.downloading))
+        var last = -1
+        d.download(file: info.file, progress: { [weak self] p in
+            let pct = Int(p * 100); if pct == last { return }; last = pct
+            self?.overlay.show(.loading("\(T.Strings.downloading) \(pct)%"))
+        }, completion: { [weak self] r in
+            guard let self else { return }
+            self.downloader = nil; self.machine.modelLoading = false; self.loadingText = nil
+            switch r {
+            case .success:
+                AppLog.i("докачка модели: \(code) готова"); self.overlay.hide(); Settings.language = code; self.preloadModel()
+            case .failure(let e):
+                AppLog.e("докачка модели: \(code) не удалась: \(e.msg)")
+                self.overlay.show(.status(icon: "exclamationmark.triangle.fill", color: T.Accent.error, text: T.Strings.downloadFailed))
+                self.overlay.hide(after: T.Hold.errorMs / 1000)
+            }
+        })
+    }
+    func languageChanged() { preloadModel() }
+
+    private func scheduleUnload() {
+        unloadTimer?.cancel(); unloadTimer = nil
+        guard coldLoadSeconds > 0, coldLoadSeconds <= T.Limits.unloadMaxColdLoadSeconds else { return }
+        let t = DispatchSource.makeTimerSource(queue: .main)
+        t.schedule(deadline: .now() + T.Limits.unloadAfterIdleSeconds, leeway: .seconds(120))   // одноразовый
+        t.setEventHandler { [weak self] in
+            guard let self, self.machine.state == DC_STATE_IDLE else { return }
+            self.asrQueue.async { self.engine.unload() }
+            AppLog.i("модель выгружена (простой)")
+            self.unloadTimer = nil
+        }
+        t.resume(); unloadTimer = t
+    }
+
+    // MARK: события → команды
+    func send(_ ev: Int32, arg: Int32 = 0, text: String? = nil) {
+        let cmds = machine.handle(ev, arg: arg, text: text)
+        for c in cmds { exec(c) }
+        onStateChange?()
+    }
+    private func later(_ ev: Int32, arg: Int32 = 0, text: String? = nil) { DispatchQueue.main.async { self.send(ev, arg: arg, text: text) } }
+
+    private func exec(_ c: DcCommand) {
+        switch c.kind {
+        case DC_CMD_START_AUDIO:
+            let delay = Settings.sounds ? T.Limits.startSoundDelayMs / 1000 : 0   // звук старта не должен попасть в запись
+            if delay > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self.beginRecording() } } else { beginRecording() }
+        case DC_CMD_STOP_AUDIO: finishRecording()
+        case DC_CMD_SHOW_OVERLAY: showOverlay(kind: c.arg, err: c.arg2)
+        case DC_CMD_HIDE_OVERLAY: overlay.hide(); scheduleUnload()
+        case DC_CMD_INSERT_TEXT: insert(machine.text)
+        case DC_CMD_COPY_TEXT: Inserter.copyOnly(machine.text)
+        case DC_CMD_PLAY_SOUND: play(c.arg)
+        default: break
+        }
+    }
+
+    private func showOverlay(kind: Int32, err: Int32) {
+        switch kind {
+        case DC_OV_RECORDING: overlay.show(.recording)
+        case DC_OV_PROCESSING: overlay.show(.processing)
+        case DC_OV_SUCCESS:
+            overlay.show(.status(icon: "checkmark", color: T.Accent.success, text: T.Strings.success)); overlay.hide(after: T.Hold.successMs / 1000); scheduleUnload()
+        case DC_OV_FOCUS_CHANGED:
+            overlay.show(.status(icon: "doc.on.clipboard", color: T.Accent.warning, text: T.Strings.focusChanged)); overlay.hide(after: T.Hold.focusMs / 1000); scheduleUnload()
+        case DC_OV_SECURE_FIELD:
+            overlay.show(.status(icon: "lock.fill", color: T.Accent.warning, text: T.Strings.secureField)); overlay.hide(after: T.Hold.focusMs / 1000); scheduleUnload()
+        case DC_OV_LOADING:
+            overlay.show(.loading(T.Strings.loading)); overlay.hide(after: T.Hold.loadingMs / 1000)
+        case DC_OV_CANCELLED:
+            overlay.show(.status(icon: "xmark", color: T.Accent.muted, text: T.Strings.cancelled)); overlay.hide(after: T.Hold.cancelMs / 1000)
+        default: // ошибка
+            let text: String
+            switch err {
+            case DC_ERR_MIC_DENIED: text = T.Strings.errMic; onNeedPermissions?()
+            case DC_ERR_ACCESS_DENIED: text = T.Strings.errAccess; onNeedPermissions?()
+            case DC_ERR_NO_SPEECH: text = T.Strings.errNoSpeech
+            default: text = T.Strings.errGeneric
+            }
+            AppLog.w("ошибка показана пользователю: \(text)")
+            overlay.show(.status(icon: "exclamationmark.triangle.fill", color: T.Accent.error, text: text))
+            overlay.hide(after: T.Hold.errorMs / 1000); scheduleUnload()
+        }
+    }
+
+    // MARK: звуки
+    private func play(_ s: Int32) {
+        guard Settings.sounds else { return }
+        let name = ["start", "stop", "error"][Int(max(0, min(2, s)))]
+        if sounds[name] == nil, let u = Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "sounds") { sounds[name] = NSSound(contentsOf: u, byReference: true) }
+        sounds[name]?.stop(); sounds[name]?.play()
+    }
+
+    // MARK: запись
+    private func beginRecording() {
+        guard AXIsProcessTrusted() else { send(DC_EV_AUDIO_FAILED, arg: DC_ERR_ACCESS_DENIED); return }
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: startEngine()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .audio) { ok in
+                DispatchQueue.main.async { ok ? self.startEngine() : self.send(DC_EV_AUDIO_FAILED, arg: DC_ERR_MIC_DENIED) }
+            }
+        default: send(DC_EV_AUDIO_FAILED, arg: DC_ERR_MIC_DENIED)
+        }
+    }
+
+    private func startEngine() {
+        unloadTimer?.cancel(); unloadTimer = nil
+        target = Inserter.captureTarget()
+        do { try audio.start(maxSeconds: Int(T.Limits.maxRecordingSeconds)) }
+        catch {
+            AppLog.e("запись: не стартовала: \(error.localizedDescription)")
+            send(DC_EV_AUDIO_FAILED, arg: DC_ERR_GENERIC); return
+        }
+        // Если модель выгружена по таймауту — грузим параллельно записи.
+        let lang = Settings.language
+        asrQueue.async { [self] in _ = engine.load(lang) }
+        recStart = Date(); AppLog.i("запись: старт, язык \(lang)")
+        send(DC_EV_AUDIO_STARTED)
+    }
+
+    private func finishRecording() {
+        let pcm = audio.stop()
+        AppLog.i("запись: стоп, \(String(format: "%.1f", Double(pcm.count) / 16000)) с аудио (на часах \(String(format: "%.1f", -(recStart?.timeIntervalSinceNow ?? 0))) с)"); recStart = nil
+        target = Inserter.captureTarget() ?? target
+        let lang = Settings.language
+        if Double(pcm.count) < T.Limits.minRecordingMs * 16 { AppLog.i("запись слишком короткая, пропуск"); later(DC_EV_RECOGNIZED, text: ""); return }
+        asrQueue.async { [self] in
+            let (_, lerr) = engine.load(lang)
+            let t0 = DispatchTime.now()
+            let (text, err) = engine.transcribe(pcm, lang: lang)
+            if let text {
+                AppLog.i("распознавание: \(String(format: "%.2f", Double(DispatchTime.now().uptimeNanoseconds - t0.uptimeNanoseconds) / 1e9)) с, \(text.count) симв.")
+                DispatchQueue.main.async { self.send(DC_EV_RECOGNIZED, text: text) }
+            } else {
+                AppLog.e("распознавание не удалось: \(err) \(lerr)")
+                DispatchQueue.main.async { self.send(DC_EV_FAILED, arg: DC_ERR_GENERIC) }
+            }
+        }
+    }
+
+    private func insert(_ text: String) {
+        let out = Settings.trailingSpace ? text + " " : text
+        Inserter.insert(out, target: target) { [self] r in
+            DispatchQueue.main.async {
+                AppLog.i("вставка: " + (r == .pasted ? "вставлено" : r == .copiedFocusChanged ? "скопировано (фокус сменился)" : "скопировано (поле пароля)"))
+                switch r { case .pasted: self.send(DC_EV_INSERTED); case .copiedFocusChanged: self.send(DC_EV_FOCUS_CHANGED); case .copiedSecure: self.send(DC_EV_SECURE_FIELD) }
+            }
+        }
+    }
+}

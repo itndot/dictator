@@ -1,0 +1,27 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+jobs:
+  core-tests:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: scripts/fetch-tinyasr.sh
+      - name: cargo test (no models needed; model-dependent tests skip themselves)
+        run: cd core && cargo test --release
+
+  app-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: scripts/fetch-tinyasr.sh
+      - run: scripts/fetch-sparkle.sh
+      - run: scripts/fetch-models.sh
+      - name: Build the app (ad-hoc signature, no secrets)
+        run: apps/macos/build.sh
+      - name: Platform tests
+        run: apps/macos/run-tests.sh

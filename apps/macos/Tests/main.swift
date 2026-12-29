@@ -1,0 +1,93 @@
+import AppKit
+
+// Проверки платформенной части (всё остальное — cargo test в core/). Запуск: apps/macos/run-tests.sh
+var failures = 0
+func check(_ c: Bool, _ m: String) { if c { print("PASS \(m)") } else { print("FAIL \(m)"); failures += 1 } }
+
+check(secureInputDisplay(enabled: false, holderName: "Terminal") == nil, "secure: выключен → нет индикатора")
+let sa = secureInputDisplay(enabled: true, holderName: "Терминал")
+check(sa?.title == "Клавиши заблокированы: защищённый ввод в программе «Терминал»" && sa?.dimIcon == true && sa?.hint.contains("вернутся сами") == true, "secure: с именем")
+check(secureInputDisplay(enabled: true, holderName: nil)?.title == "Клавиши заблокированы: защищённый ввод в другой программе", "secure: без имени")
+check(secureInputDisplay(enabled: true, holderName: "  ")?.title.hasSuffix("в другой программе") == true, "secure: пустое имя")
+
+let mo: [String: Any] = ["hotkeyCode": 50, "hotkeyMods": 0, "language": "ru", "SULastCheckTime": "x", "loginConfigured": true]
+let mm = defaultsToMigrate(old: mo, new: nil)
+check(mm["hotkeyCode"] as? Int == 50 && mm["language"] as? String == "ru" && mm["SULastCheckTime"] == nil && mm["loginConfigured"] == nil, "migrate: переносит пользовательские ключи, без Sparkle")
+check(defaultsToMigrate(old: mo, new: ["hotkeyCode": 97]).isEmpty, "migrate: новый домен не пуст → ничего")
+check(defaultsToMigrate(old: nil, new: nil).isEmpty, "migrate: старого нет")
+check(defaultsToMigrate(old: mo, new: ["SUHasLaunchedBefore": true]).count == 3, "migrate: в новом только Sparkle-ключи → переносим")
+check(modelIsStale(meta: "100 abc", expectedSize: 100, expectedSha: "abc") == false, "stale: совпадает")
+check(modelIsStale(meta: "100 abc", expectedSize: 101, expectedSha: "abc"), "stale: размер")
+check(modelIsStale(meta: "100 abc", expectedSize: 100, expectedSha: "abd"), "stale: sha")
+check(modelIsStale(meta: nil, expectedSize: 100, expectedSha: "abc") == false, "stale: нет метки — не трогаем")
+check(modelIsStale(meta: "1 a", expectedSize: nil, expectedSha: nil) == false, "stale: нет в манифесте")
+
+// ---- Назначение клавиши ----
+func la(_ kc: Int, _ m: UInt64 = 0) -> LearnAction { learnDecision(keyCode: kc, mods: m) }
+check(la(53) == .cancel && la(53, kCmd) == .cancel, "learn: Esc → отмена")
+check(la(97) == .accept(code: 97, mods: 0), "learn: F6 принимается")
+check(la(122, kShift) == .accept(code: 122, mods: Int(kShift)), "learn: F1+⇧ принимается")
+check(la(0, kCmd) == .accept(code: 0, mods: Int(kCmd)) && la(12, kCtrl | kOpt) == .accept(code: 12, mods: Int(kCtrl | kOpt)), "learn: сочетания с ⌃⌥⌘")
+check(la(50, kOpt) == .accept(code: 50, mods: Int(kOpt)), "learn: ⌥+` принимается")
+check(la(50) == .confirmRare(code: 50) && la(10) == .confirmRare(code: 10), "learn: ` и § — с подтверждением")
+check(la(50, kShift) == .rejectTypesText, "learn: ⇧+` — печатает текст")
+for (n, kc) in [("буква", 0), ("цифра", 18), ("пробел", 49), ("Enter", 36), ("Tab", 48), ("Backspace", 51)] { check(la(kc) == .rejectTypesText, "learn: \(n) без модификаторов отклонена") }
+check(la(0, kShift) == .rejectTypesText, "learn: ⇧+буква отклонена")
+check(la(123) == .accept(code: 123, mods: 0) && la(126) == .accept(code: 126, mods: 0), "learn: стрелки как «специальные» принимаются")
+check(la(55) == .ignore && la(61) == .ignore, "learn: модификаторы игнорируются в keyDown")
+check(learnPrecondition(axTrusted: false, tapActive: false, listenOK: false) == .needAccessibility, "pre: нет Универсального доступа")
+check(learnPrecondition(axTrusted: false, tapActive: true, listenOK: true) == .needAccessibility, "pre: нет AX, тап есть")
+check(learnPrecondition(axTrusted: true, tapActive: true, listenOK: false) == .ok, "pre: тап работает — ок")
+check(learnPrecondition(axTrusted: true, tapActive: false, listenOK: true) == .needRestart, "pre: доступ есть, тапа нет → перезапуск")
+check(learnPrecondition(axTrusted: true, tapActive: false, listenOK: false) == .needInputMonitoring, "pre: нужен Мониторинг ввода")
+let ropt: UInt64 = kOpt | 0x40, rcmd: UInt64 = kCmd | 0x10
+check(sideModifierEvent(code: 61, raw: ropt, pendingCode: -1, pendingAgeNs: 0) == .startPending, "side: правый ⌥ нажат")
+check(sideModifierEvent(code: 61, raw: 0, pendingCode: 61, pendingAgeNs: 100_000_000) == .fire, "side: правый ⌥ отпущен быстро → срабатывает")
+check(sideModifierEvent(code: 61, raw: 0, pendingCode: 61, pendingAgeNs: 900_000_000) == .reset, "side: удержан дольше 0.5 с → нет")
+check(sideModifierEvent(code: 61, raw: 0, pendingCode: -1, pendingAgeNs: 0) == .reset, "side: отпускание без ожидания → нет (была другая клавиша)")
+check(sideModifierEvent(code: 61, raw: ropt | 0x20, pendingCode: -1, pendingAgeNs: 0) == .reset, "side: левый+правый ⌥ → нет")
+check(sideModifierEvent(code: 61, raw: ropt | kCmd, pendingCode: -1, pendingAgeNs: 0) == .reset, "side: ⌥ с ⌘ → нет")
+check(sideModifierEvent(code: 61, raw: kCmd, pendingCode: 61, pendingAgeNs: 1) == .reset, "side: при отпускании держится другой модификатор → нет")
+check(sideModifierEvent(code: 54, raw: rcmd, pendingCode: -1, pendingAgeNs: 0) == .startPending && sideModifierEvent(code: 54, raw: 0, pendingCode: 54, pendingAgeNs: 5) == .fire, "side: правый ⌘")
+check(sideModifierEvent(code: 58, raw: kOpt | 0x20, pendingCode: -1, pendingAgeNs: 0) == .reset && sideModifierEvent(code: 60, raw: kShift, pendingCode: -1, pendingAgeNs: 0) == .reset, "side: левый ⌥ / правый ⇧ не хоткеи")
+check(shouldRegisterLoginAfterMigration(old: ["loginConfigured": true], moved: ["hotkeyCode": 50]) && !shouldRegisterLoginAfterMigration(old: ["loginConfigured": true], moved: [:]) && !shouldRegisterLoginAfterMigration(old: ["hotkeyCode": 1], moved: ["hotkeyCode": 1]), "migrate: автозапуск только если был")
+
+// ---- Лог: ротация ----
+do {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dictator-logtest-\(UUID().uuidString)")
+    let lg = AppLog(dir: dir, limit: 4096)
+    for i in 0..<400 { lg.write(i % 50 == 0 ? "E" : "I", "строка номер \(i) abcdefghijklmnopqrstuvwxyz") }
+    lg.flush()
+    let sz = { (u: URL) in ((try? FileManager.default.attributesOfItem(atPath: u.path)[.size]) as? Int) ?? -1 }
+    check(sz(lg.url) > 0 && sz(lg.url) <= 4096 && sz(lg.oldURL) > 0 && sz(lg.oldURL) <= 4096, "log: два файла, каждый ≤ лимита")
+    check((try? FileManager.default.contentsOfDirectory(atPath: dir.path))?.count == 2, "log: ровно dictator.log и dictator.log.1")
+    check(lg.lastError?.contains("строка номер 350") == true, "log: lastError")
+    let txt = (try? String(contentsOf: lg.url, encoding: .utf8)) ?? ""
+    check(txt.hasSuffix("abcdefghijklmnopqrstuvwxyz\n") && txt.contains(" I строка номер 399 "), "log: формат строки и порядок")
+    try? FileManager.default.removeItem(at: dir)
+}
+
+let pb = NSPasteboard(name: NSPasteboard.Name("dictator.test.\(UUID().uuidString)"))
+pb.clearContents()
+let i1 = NSPasteboardItem(); i1.setString("hello", forType: .string)
+i1.setData(Data([1, 2, 3]), forType: NSPasteboard.PasteboardType("com.test.custom")); i1.setData(Data("<b>x</b>".utf8), forType: .html)
+let i2 = NSPasteboardItem(); i2.setString("second", forType: .string)
+pb.writeObjects([i1, i2])
+let snap = PasteboardSnapshot(pb)
+pb.clearContents(); pb.setString("DICTATED", forType: .string)
+snap.restore(to: pb)
+let items = pb.pasteboardItems ?? []
+check(items.count == 2, "pasteboard: 2 items restored")
+check(items.first?.string(forType: .string) == "hello" && items.first?.data(forType: NSPasteboard.PasteboardType("com.test.custom")) == Data([1, 2, 3]) && items.first?.string(forType: .html) == "<b>x</b>", "pasteboard: all types of item 1")
+check(items.last?.string(forType: .string) == "second", "pasteboard: item 2")
+// пустой буфер восстанавливается пустым
+pb.clearContents(); let empty = PasteboardSnapshot(pb); pb.setString("x", forType: .string); empty.restore(to: pb)
+check((pb.pasteboardItems ?? []).isEmpty, "pasteboard: empty snapshot restores empty")
+// hex-цвета токенов
+let c = NSColor(hex: "#FF5A47").usingColorSpace(.sRGB)!
+check(abs(c.redComponent - 1) < 0.01 && abs(c.greenComponent - 0x5A / 255.0) < 0.01, "tokens: hex color parse")
+check(T.Wave.bars == 17 && T.Overlay.height == 48, "tokens: generated constants")
+check(KeyNames.describe(code: 97, mods: 0) == "F6", "keynames: F6")
+check(KeyNames.describe(code: 49, mods: Int(CGEventFlags.maskControl.rawValue | CGEventFlags.maskAlternate.rawValue)) == "⌃⌥Space", "keynames: ⌃⌥Space")
+pb.releaseGlobally()
+print(failures == 0 ? "ALL TESTS PASSED" : "\(failures) FAILED"); exit(failures == 0 ? 0 : 1)

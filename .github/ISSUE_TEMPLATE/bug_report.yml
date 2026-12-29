@@ -1,0 +1,23 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes: { label: Dictator version, description: "Menu → About Dictator", placeholder: "0.4.1" }
+    validations: { required: true }
+  - type: input
+    id: macos
+    attributes: { label: macOS version, placeholder: "15.2" }
+    validations: { required: true }
+  - type: input
+    id: mac
+    attributes: { label: Mac model, placeholder: "MacBook Pro M1 Max" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "What you did, what you expected, what you got" }
+    validations: { required: true }
+  - type: markdown
+    attributes:
+      value: "Please attach the report: menu → **Collect report…** creates a zip on the Desktop (log + summary, no recognised text). Drag it into this issue."

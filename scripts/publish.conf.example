@@ -1,0 +1,3 @@
+# Скопируй в scripts/publish.conf (файл в .gitignore) и подставь свои значения.
+DL_HOST=user@your-server.example
+DL_DEST=/var/www/dictator/
