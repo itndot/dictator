@@ -3,7 +3,7 @@
 <p align="center">by <a href="https://itndot.ru"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/itand-dark.svg"><img src="docs/media/itand-light.svg" height="22" alt="it&amp;."></picture></a></p>
 <p align="center"><b>Local push-to-talk dictation for macOS.</b> Press a key, speak, press again — the text appears where your cursor is. Nothing leaves your Mac.</p>
 <p align="center">
-  <a href="https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg"><b>⬇ Download for macOS</b></a> · <a href="https://dl.itndot.ru/dictator/">Website</a> · <a href="README.ru.md">Русский</a>
+  <a href="https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg"><b>⬇ Download for macOS</b></a> · <a href="https://dictator.itndot.com/">Website</a> · <a href="README.ru.md">Русский</a>
 </p>
 <p align="center">
   <img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue">
