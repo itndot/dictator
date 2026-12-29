@@ -28,7 +28,12 @@ $form.Text = 'DictatorSink'; $form.Width = 700; $form.Height = 260; $form.StartP
 $tb = New-Object System.Windows.Forms.TextBox
 $tb.Multiline = $true; $tb.Dock = 'Fill'; $tb.Font = New-Object System.Drawing.Font('Segoe UI', 12)
 $form.Controls.Add($tb)
-$form.Add_Shown({ $form.Activate(); $tb.Focus() })
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public class Fg { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte sc, int flags, int extra); }
+'@
+$form.Add_Shown({ [Fg]::keybd_event(0x12, 0, 0, 0); [Fg]::keybd_event(0x12, 0, 2, 0); $form.Activate(); [void][Fg]::SetForegroundWindow($form.Handle); $tb.Focus(); Write-Host "form handle $($form.Handle.ToInt64()) foreground $([Fg]::GetForegroundWindow().ToInt64())" })
 $state = @{ proc = $null; started = $false; t0 = Get-Date }
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 500
@@ -39,6 +44,7 @@ $timer.Add_Tick({
     $state.proc = Start-Process -FilePath $Exe -ArgumentList '--input-file', $Audio, '--lang', 'ru', '--auto-dictate', '--exit-after', '--allow-multiple', '--stderr-log', '--no-sound', '--hold-ms', '1500' -PassThru -RedirectStandardError (Join-Path $Art 'paste-stderr.txt')
   }
   if ($state.started -and ((Get-Date) - $state.t0).TotalSeconds -gt 12) { $form.Close() }
+  if (-not $state.logged -and $state.started) { $state.logged = $true; Write-Host "before dictation: foreground $([Fg]::GetForegroundWindow().ToInt64()) form $($form.Handle.ToInt64())" }
   if ($tb.Text.Length -gt 20) {
     try { $bmp = New-Object System.Drawing.Bitmap([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height)
       $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size); $bmp.Save((Join-Path $Art 'screen-windows.png')) } catch {}

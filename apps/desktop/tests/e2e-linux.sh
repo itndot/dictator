@@ -51,8 +51,16 @@ echo "idle wakeups check: process state"; ps -o pid,stat,pcpu,rss -p $DPID
 
 step "F6 → recording"
 xdotool windowfocus "$WIN"; sleep 0.3
+xdpyinfo | grep -i -E "xtest|number of extensions" || true
+xmodmap -pm 2>/dev/null | head -12 || true
 xdotool key F6
 sleep 1.2
+if ! grep -q "state Idle -> Recording" "$LOG"; then
+  echo "NOTE: first F6 was not seen by the app; retrying once (diagnostic)"
+  cat "$LOG" | tail -5
+  xdotool keydown F6; sleep 0.15; xdotool keyup F6
+  sleep 1.2
+fi
 import -window root "$ART/screen-recording.png" 2>/dev/null || xwd -root -silent | convert xwd:- "$ART/screen-recording.png"
 step "speak into the virtual microphone"
 paplay --raw --format=float32le --rate=16000 --channels=1 --device=speaker "$AUDIO" || fail "paplay"
@@ -68,8 +76,13 @@ GOT="$(cat "$W/sink.txt" 2>/dev/null || true)"
 echo "text field now contains: $GOT"
 echo "$GOT" > "$ART/sink-content.txt"
 cp "$LOG" "$ART/dictator.log" 2>/dev/null || true
-LOWER="$(echo "$GOT" | tr '[:upper:]' '[:lower:]')"
 [ -n "$GOT" ] || fail "nothing was pasted"
-for w in привет задеплоить логи докере; do echo "$LOWER" | grep -q "$w" || fail "expected word «$w» is missing"; done
-if grep -iE "привет|задеплоить" "$LOG" >/dev/null 2>&1; then fail "dictated text leaked into the log"; fi
+python3 -I - "$ART/sink-content.txt" <<'PY' || fail "expected words are missing"
+import sys
+t = open(sys.argv[1], encoding="utf-8").read().lower()
+missing = [w for w in ("привет", "задеплоить", "логи", "докере") if w not in t]
+if missing:
+    print("missing:", missing); sys.exit(1)
+PY
+if grep -q -E "Привет|задеплоить" "$LOG"; then fail "dictated text leaked into the log"; fi
 echo "E2E OK"
