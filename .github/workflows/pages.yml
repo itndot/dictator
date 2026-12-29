@@ -1,0 +1,31 @@
+name: Pages
+# Английский сайт https://dictator.itndot.com — собирается из site/ скриптом scripts/build-site.py
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/build-site.py", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/build-site.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site/pages
+      - id: deployment
+        uses: actions/deploy-pages@v4
