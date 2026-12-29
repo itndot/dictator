@@ -3,7 +3,7 @@
 //! Nothing here is required: if the portal is missing the app keeps running and `dictator --toggle` still works.
 use std::collections::HashMap;
 use zbus::blocking::{Connection, Proxy};
-use zbus::zvariant::{ObjectPath, OwnedValue, Value};
+use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 
 const DEST: &str = "org.freedesktop.portal.Desktop";
 const PATH: &str = "/org/freedesktop/portal/desktop";
@@ -53,15 +53,17 @@ fn run(preferred: &str, on_press: &dyn Fn(), on_ready: &dyn Fn(bool)) -> Result<
     props.insert("preferred_trigger", Value::from(preferred));
     let session_path = ObjectPath::try_from(session.as_str()).map_err(|x| x.to_string())?;
     let mut bopts: HashMap<&str, Value> = HashMap::new();
-    bopts.insert("handle_token", Value::from(token("bind").as_str()));
-    let _: ObjectPath = portal.call("BindShortcuts", &(&session_path, vec![("dictate", props)], "", bopts)).map_err(e)?;
+    let bind_token = token("bind");
+    bopts.insert("handle_token", Value::from(bind_token.as_str()));
+    let _: OwnedObjectPath = portal.call("BindShortcuts", &(&session_path, vec![("dictate", props)], "", bopts)).map_err(e)?;
     log::info!("dictator: GlobalShortcuts portal session ready");
     on_ready(true);
 
     let mut act = portal.receive_signal("Activated").map_err(e)?;
     while let Some(m) = act.next() {
-        let body: Result<(ObjectPath, String, u64, HashMap<String, OwnedValue>), _> = m.body().deserialize();
-        if let Ok((_, id, _, _)) = body { if id == "dictate" { on_press(); } }
+        let b = m.body();
+        let parsed: Result<(OwnedObjectPath, String, u64, HashMap<String, OwnedValue>), _> = b.deserialize();
+        if let Ok((_, id, _, _)) = parsed { if id == "dictate" { on_press(); } }
     }
     Ok(())
 }

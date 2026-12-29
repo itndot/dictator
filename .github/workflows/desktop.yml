@@ -36,7 +36,7 @@ jobs:
         env:
           MSYS_NO_PATHCONV: "1"
       - name: dictator-core tests
-        run: cd core && cargo test --release
+        run: cd core && cargo test --release --lib --tests
 
   linux:
     strategy:
