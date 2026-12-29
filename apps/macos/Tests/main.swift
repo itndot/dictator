@@ -92,6 +92,15 @@ check(KeyNames.describe(code: 97, mods: 0) == "F6", "keynames: F6")
 check(KeyNames.describe(code: 49, mods: Int(CGEventFlags.maskControl.rawValue | CGEventFlags.maskAlternate.rawValue)) == "⌃⌥Space", "keynames: ⌃⌥Space")
 pb.releaseGlobally()
 
+// ---- Ожидание клавиши: таймаут и подсказка ----
+check(learnTimeoutKind(sawAnyEvent: false) == .noEvents && learnTimeoutKind(sawAnyEvent: true) == .noSuitableKey, "learn: таймаут — нет событий / нет подходящей клавиши")
+check(learnPromptText(secondsLeft: 7, prompt: "Нажми") == "Нажми · 7" && learnPromptText(secondsLeft: nil, prompt: "Нажми") == "Нажми" && learnPromptText(secondsLeft: 0, prompt: "Нажми") == "Нажми", "learn: подсказка с отсчётом")
+Loc.current = .ru
+check(T.Strings.learnFailText.contains("{key}") && T.Strings.learnFailText.contains("осталась прежней"), "learn: текст ошибки называет текущую клавишу")
+Loc.current = .en
+check(T.Strings.learnFailText.contains("{key}") && T.Strings.learnFailText.contains("unchanged"), "learn: текст ошибки (en)")
+Loc.current = .ru
+
 // ---- Локализация ----
 check(Loc.systemUILang(preferred: ["ru-RU", "en-US"]) == .ru, "loc: ru → русский")
 for l in ["uk-UA", "be-BY", "kk-KZ", "uk"] { check(Loc.systemUILang(preferred: [l]) == .ru, "loc: \(l) → русский") }

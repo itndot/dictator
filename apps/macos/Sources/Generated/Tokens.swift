@@ -149,8 +149,8 @@ enum T {
         static var menuAssignKey: String { Loc.pick(ru: "Назначить клавишу…", en: "Assign key…") }
         static var learnPrompt: String { Loc.pick(ru: "Нажми клавишу для диктовки · Esc — отмена", en: "Press the dictation key · Esc to cancel") }
         static var learnDone: String { Loc.pick(ru: "Клавиша назначена", en: "Key assigned") }
-        static var learnFailTitle: String { Loc.pick(ru: "Эта клавиша не перехватывается", en: "This key cannot be intercepted") }
-        static var learnFailText: String { Loc.pick(ru: "Эту клавишу система оставляет себе. Выбери другую или сочетание, например ⌥+`. Если это F5/F6 на MacBook: включи «Использовать клавиши F1, F2 как стандартные» в настройках клавиатуры.", en: "The system keeps this key for itself. Pick another one or a combination such as ⌥+`. If this is F5/F6 on a MacBook: turn on “Use F1, F2, etc. keys as standard function keys” in Keyboard settings.") }
+        static var learnFailTitle: String { Loc.pick(ru: "Не увидел нажатия", en: "No key press detected") }
+        static var learnFailText: String { Loc.pick(ru: "Нажми клавишу ещё раз. Если это F5/F6 на MacBook, включи «Использовать клавиши F1, F2 как стандартные» в настройках клавиатуры, либо выбери другую клавишу или сочетание, например ⌥+`.\n\nТекущая клавиша осталась прежней: {key}.", en: "Press the key again. If it is F5/F6 on a MacBook, turn on “Use F1, F2, etc. keys as standard function keys” in Keyboard settings, or pick another key or a combination such as ⌥+`.\n\nThe current key is unchanged: {key}.") }
         static var learnOpenSettings: String { Loc.pick(ru: "Открыть настройки клавиатуры", en: "Open Keyboard settings") }
         static var onbKeyAssign: String { Loc.pick(ru: "Назначить клавишу…", en: "Assign key…") }
         static var downloading: String { Loc.pick(ru: "Скачиваю модель…", en: "Downloading the model…") }
@@ -175,6 +175,7 @@ enum T {
         static var keyFmt: String { Loc.pick(ru: "клавиша {n}", en: "key {n}") }
         static var keySystemFmt: String { Loc.pick(ru: "Системная клавиша №{n}", en: "System key #{n}") }
         static var aboutBody: String { Loc.pick(ru: "Лицензия: GPL-3.0\nЛокальная диктовка: всё работает на этом Mac, без сети.\n\nБлагодарности:\n• tinyasr и модели TinyASR — Telegram (данные YODAS v3, CC BY 3.0)\n• Silero VAD — Silero Team (MIT)\n• Sparkle — Sparkle Project (MIT)\n\nИсходный код: https://github.com/itndot/dictator\nСайт команды: https://itndot.ru\nПодробнее — файл NOTICE в репозитории.", en: "License: GPL-3.0\nLocal dictation: everything runs on this Mac, no network.\n\nAcknowledgements:\n• tinyasr and TinyASR models — Telegram (YODAS v3 data, CC BY 3.0)\n• Silero VAD — Silero Team (MIT)\n• Sparkle — Sparkle Project (MIT)\n\nSource code: https://github.com/itndot/dictator\nTeam site: https://itndot.ru\nSee the NOTICE file in the repository for details.") }
+        static var learnWaiting: String { Loc.pick(ru: "Жду нажатия…", en: "Waiting for a key press…") }
     }
     enum Onboarding {
         static let width: Double = 560.0

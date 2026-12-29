@@ -319,11 +319,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard pre == .ok else { showLearnPrecondition(pre); return }
         hk.learnSaw.store(false, ordering: .relaxed)
         hk.learn.store(true, ordering: .relaxed)
+        learnDeadline = Date().addingTimeInterval(T.Limits.learnTimeoutSeconds)
         showLearnPrompt()
+        learnTick?.invalidate()
+        learnTick = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self, HotkeyShared.shared.learn.load(ordering: .relaxed), self.learnPromptWork == nil else { return }
+            self.showLearnPrompt()
+        }
         learnTimer?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            if !hk.learnSaw.load(ordering: .relaxed) { AppLog.w("key learning: in \(Int(T.Limits.learnTimeoutSeconds)) s no events arrived — the system kept the key or permissions are missing"); self.stopLearning(); self.learnFailed() }
+            if learnTimeoutKind(sawAnyEvent: hk.learnSaw.load(ordering: .relaxed)) == .noEvents { AppLog.w("key learning: in \(Int(T.Limits.learnTimeoutSeconds)) s no events arrived — the system kept the key or permissions are missing"); self.stopLearning(); self.learnFailed() }
             else {   // события доходят, но подходящей клавиши не было — ждём ещё, но не бесконечно
                 let w2 = DispatchWorkItem { [weak self] in AppLog.i("key learning: timed out"); self?.stopLearning(); self?.ctl.overlay.hide() }
                 self.learnTimer = w2; DispatchQueue.main.asyncAfter(deadline: .now() + 50, execute: w2)
@@ -333,11 +339,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + T.Limits.learnTimeoutSeconds, execute: w)
     }
 
-    private func showLearnPrompt() { ctl.overlay.show(.status(icon: "keyboard", color: T.Accent.info, text: T.Strings.learnPrompt)) }
+    private var learnDeadline = Date()
+    private var learnTick: Timer?
+    /// Подсказка с обратным отсчётом: пока ждём нажатия, видно сколько секунд осталось. Таймер живёт только во время обучения.
+    private func showLearnPrompt() {
+        let left = max(0, Int(ceil(learnDeadline.timeIntervalSinceNow)))
+        let hk = HotkeyShared.shared
+        let sawAny = hk.learnSaw.load(ordering: .relaxed)
+        let text = learnPromptText(secondsLeft: sawAny ? nil : left, prompt: T.Strings.learnPrompt)
+        ctl.overlay.show(.status(icon: "keyboard", color: T.Accent.info, text: text))
+    }
 
     func stopLearning() {
         HotkeyShared.shared.learn.store(false, ordering: .relaxed)
         learnTimer?.cancel(); learnTimer = nil
+        learnTick?.invalidate(); learnTick = nil
         learnPromptWork?.cancel(); learnPromptWork = nil
     }
 
@@ -356,7 +372,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             AppLog.i("key learning: plain key rejected (types text)")
             ctl.overlay.show(.status(icon: "exclamationmark.triangle.fill", color: T.Accent.warning, text: T.Strings.learnRejectText))
             learnPromptWork?.cancel()
-            let w = DispatchWorkItem { [weak self] in if HotkeyShared.shared.learn.load(ordering: .relaxed) { self?.showLearnPrompt() } }
+            let w = DispatchWorkItem { [weak self] in self?.learnPromptWork = nil; if HotkeyShared.shared.learn.load(ordering: .relaxed) { self?.showLearnPrompt() } }
             learnPromptWork = w; DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: w)
             return
         case .rare(let code):
@@ -390,7 +406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func learnFailed() {
         ctl.overlay.hide()
         NSApp.activate(ignoringOtherApps: true)
-        let a = NSAlert(); a.messageText = T.Strings.learnFailTitle; a.informativeText = T.Strings.learnFailText
+        let a = NSAlert(); a.messageText = T.Strings.learnFailTitle; a.informativeText = T.Strings.learnFailText.replacingOccurrences(of: "{key}", with: KeyNames.describeCurrent())
         a.addButton(withTitle: "OK"); a.addButton(withTitle: T.Strings.learnOpenSettings)
         if a.runModal() == .alertSecondButtonReturn {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!)
