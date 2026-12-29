@@ -1,20 +1,22 @@
 <p align="center"><img src="docs/media/icon.png" width="96" alt="Dictator icon"></p>
 <h1 align="center">Dictator</h1>
-<p align="center"><i>by it&amp;.</i></p>
+<p align="center">by <a href="https://itndot.ru"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/itand-dark.svg"><img src="docs/media/itand-light.svg" height="22" alt="it&amp;."></picture></a></p>
 <p align="center"><b>Local push-to-talk dictation for macOS.</b> Press a key, speak, press again — the text appears where your cursor is. Nothing leaves your Mac.</p>
 <p align="center">
-  <a href="https://dl.itndot.ru/dictator/Dictator.dmg"><b>⬇ Download for macOS</b></a> · <a href="https://dl.itndot.ru/dictator/">Website</a> · <a href="README.ru.md">Русский</a>
+  <a href="https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg"><b>⬇ Download for macOS</b></a> · <a href="https://dl.itndot.ru/dictator/">Website</a> · <a href="README.ru.md">Русский</a>
 </p>
 <p align="center">
   <img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue">
   <img alt="Platform: macOS 15+" src="https://img.shields.io/badge/platform-macOS%2015%2B-lightgrey">
 </p>
-<p align="center"><img src="docs/media/demo.gif" width="480" alt="The recording pill and text being inserted"></p>
+<p align="center"><img src="docs/media/demo-multi.gif" width="720" alt="Dictator listening, then typing a phrase in English, Russian, German, French, Spanish and Japanese in turn"></p>
 
 ## Why
 The built-in macOS dictation struggles with fast Russian speech mixed with English terms. Dictator runs the open [TinyASR](https://github.com/dkaraush/tinyasr) models (Telegram) fully on your Mac and pastes the result into whatever field has focus. It lives in the menu bar and, when idle, does nothing.
 
 ## What it does
+<p align="center"><img src="docs/media/demo-en.gif" width="560" alt="The recording pill with level waves, then the text being inserted"></p>
+
 - One hotkey: press → a small pill with live level waves appears at the bottom of the screen → speak → press again → the text is pasted into the active field.
 - Dozens of languages (38 models; Russian and English out of the box, dozens more on demand — downloaded when you pick them). One language is active at a time; there is no automatic language detection yet.
 - Punctuation, capitalisation and paragraphs come from the model.
@@ -34,7 +36,7 @@ Your results will differ on other hardware. Intel Macs were not measured.
 Audio is processed in memory and never written to disk. The log never contains recognised text, clipboard contents or letter/digit key codes. The network is used only for (1) the once-a-day update check and (2) downloading a model for a language you select, from a pinned tinyasr commit, size- and hash-verified.
 
 ## Install
-1. Download [Dictator.dmg](https://dl.itndot.ru/dictator/Dictator.dmg), drag Dictator to Applications. It is signed and notarised by Apple.
+1. Download [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg), drag Dictator to Applications. It is signed and notarised by Apple.
 2. On first launch grant **Microphone** and **Accessibility** (to see the hotkey and paste text).
 3. Pick your key (below) and start talking.
 
@@ -83,4 +85,4 @@ An ad-hoc signature changes with every build, so macOS asks for Microphone/Acces
 Dictator is licensed under the **GNU GPL v3** — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
-Made by it&amp;.
+Made by <a href="https://itndot.ru"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/itand-dark.svg"><img src="docs/media/itand-light.svg" height="22" alt="it&amp;."></picture></a>

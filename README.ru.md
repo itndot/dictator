@@ -1,20 +1,22 @@
 <p align="center"><img src="docs/media/icon.png" width="96" alt="Иконка Dictator"></p>
 <h1 align="center">Dictator</h1>
-<p align="center"><i>by it&amp;.</i></p>
+<p align="center">by <a href="https://itndot.ru"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/itand-dark.svg"><img src="docs/media/itand-light.svg" height="22" alt="it&amp;."></picture></a></p>
 <p align="center"><b>Локальная диктовка для macOS.</b> Нажал клавишу, сказал, нажал ещё раз — текст появился там, где курсор. Ничего не уходит с твоего Мака.</p>
 <p align="center">
-  <a href="https://dl.itndot.ru/dictator/Dictator.dmg"><b>⬇ Скачать для macOS</b></a> · <a href="https://dl.itndot.ru/dictator/">Сайт</a> · <a href="README.md">English</a>
+  <a href="https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg"><b>⬇ Скачать для macOS</b></a> · <a href="https://dl.itndot.ru/dictator/">Сайт</a> · <a href="README.md">English</a>
 </p>
 <p align="center">
   <img alt="Лицензия: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue">
   <img alt="Платформа: macOS 15+" src="https://img.shields.io/badge/platform-macOS%2015%2B-lightgrey">
 </p>
-<p align="center"><img src="docs/media/demo.gif" width="480" alt="Плашка записи и вставка текста"></p>
+<p align="center"><img src="docs/media/demo-multi.ru.gif" width="720" alt="Dictator слушает и по очереди печатает фразу на русском, немецком, французском, испанском, японском и английском"></p>
 
 ## Зачем
 Штатная диктовка macOS плохо тянет быструю русскую речь с английскими терминами. Dictator запускает открытые модели [TinyASR](https://github.com/dkaraush/tinyasr) (Telegram) прямо на Маке и вставляет результат в поле, где стоит курсор. Живёт в строке меню, а в простое ничего не делает.
 
 ## Что умеет
+<p align="center"><img src="docs/media/demo-ru.gif" width="560" alt="Плашка записи с волнами, затем вставка текста"></p>
+
 - Одна клавиша: нажал → внизу экрана плашка с волнами по уровню звука → говоришь → нажал ещё раз → текст вставлен в активное поле.
 - Десятки языков (38 моделей; русский и английский — из коробки, десятки других по требованию: докачиваются при выборе). Активен один язык; автоопределения языка пока нет.
 - Пунктуация, заглавные и абзацы — от модели.
@@ -34,7 +36,7 @@
 Звук обрабатывается в памяти и на диск не пишется. В логе нет распознанного текста, содержимого буфера и кодов букв/цифр. Сеть — только для (1) проверки обновлений раз в сутки и (2) докачки модели выбранного языка с закреплённого коммита tinyasr, с проверкой размера и хеша.
 
 ## Установка
-1. Скачай [Dictator.dmg](https://dl.itndot.ru/dictator/Dictator.dmg), перетащи Dictator в «Программы». Подписан и нотаризован Apple.
+1. Скачай [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg), перетащи Dictator в «Программы». Подписан и нотаризован Apple.
 2. При первом запуске выдай **Микрофон** и **Универсальный доступ** (чтобы видеть клавишу и вставлять текст).
 3. Выбери клавишу (ниже) и говори.
 
@@ -83,4 +85,4 @@ Ad-hoc подпись меняется при каждой сборке, поэ�
 Dictator распространяется под **GNU GPL v3** — см. [LICENSE](LICENSE) и [NOTICE](NOTICE). Как помочь: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
-Сделано командой it&amp;.
+Сделано командой <a href="https://itndot.ru"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/itand-dark.svg"><img src="docs/media/itand-light.svg" height="22" alt="it&amp;."></picture></a>
