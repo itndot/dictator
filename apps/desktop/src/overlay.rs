@@ -330,6 +330,7 @@ impl Overlay {
         }
         let ctx = softbuffer::Context::new(win.clone()).map_err(|e| log::warn!("dictator: overlay context: {e}")).ok()?;
         let surf = softbuffer::Surface::new(&ctx, win.clone()).map_err(|e| log::warn!("dictator: overlay surface: {e}")).ok()?;
+        log::info!("dictator: overlay opened (compositor {compositor})");
         let now = Instant::now();
         let s = win.scale_factor() as f32;
         let mut o = Overlay {

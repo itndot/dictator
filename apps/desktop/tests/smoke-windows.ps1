@@ -36,7 +36,7 @@ $timer.Add_Tick({
   if (-not $state.started -and ((Get-Date) - $state.t0).TotalSeconds -gt 2) {
     $state.started = $true
     $env:DICTATOR_MODELS = $Models
-    $state.proc = Start-Process -FilePath $Exe -ArgumentList '--input-file', $Audio, '--lang', 'ru', '--auto-dictate', '--exit-after', '--allow-multiple', '--stderr-log', '--hold-ms', '1500' -PassThru -RedirectStandardError (Join-Path $Art 'paste-stderr.txt')
+    $state.proc = Start-Process -FilePath $Exe -ArgumentList '--input-file', $Audio, '--lang', 'ru', '--auto-dictate', '--exit-after', '--allow-multiple', '--stderr-log', '--no-sound', '--hold-ms', '1500' -PassThru -RedirectStandardError (Join-Path $Art 'paste-stderr.txt')
   }
   if ($state.started -and ((Get-Date) - $state.t0).TotalSeconds -gt 12) { $form.Close() }
   if ($tb.Text.Length -gt 20) {

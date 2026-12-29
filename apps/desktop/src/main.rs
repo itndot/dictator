@@ -55,6 +55,7 @@ struct Args {
     auto_dictate: bool,
     exit_after: bool,
     insert_stdout: bool,
+    no_sound: bool,
     stderr_log: bool,
     lang: Option<String>,
     models_dir: Option<String>,
@@ -74,6 +75,7 @@ fn parse_args() -> Args {
             "--auto-dictate" => a.auto_dictate = true,
             "--exit-after" => a.exit_after = true,
             "--insert" => a.insert_stdout = it.next().as_deref() == Some("stdout"),
+            "--no-sound" => a.no_sound = true,
             "--stderr-log" => a.stderr_log = true,
             "--lang" => a.lang = it.next(),
             "--models-dir" => a.models_dir = it.next(),
@@ -216,7 +218,7 @@ impl App {
         let cmds = self.machine.handle(e);
         for c in cmds { self.exec(c); }
         let now = self.machine.state();
-        if was != now { self.on_state(now); }
+        if was != now { log::info!("dictator: state {was:?} -> {now:?}"); self.on_state(now); }
     }
 
     fn on_state(&mut self, s: State) {
@@ -231,7 +233,7 @@ impl App {
     fn exec(&mut self, c: Command) {
         match c {
             Command::PlaySound(s) => {
-                if self.cfg.sounds && !self.args.insert_stdout { sound::play(s); if s == Sound::Start { std::thread::sleep(tokens::ms("limits.startSoundDelayMs")); } }
+                if self.cfg.sounds && !self.args.insert_stdout && !self.args.no_sound { sound::play(s); if s == Sound::Start { std::thread::sleep(tokens::ms("limits.startSoundDelayMs")); } }
             }
             Command::StartAudio => {
                 self.focus0 = platform::focus_id();
@@ -273,6 +275,7 @@ impl App {
                     return;
                 }
                 let now = platform::focus_id();
+                log::info!("dictator: inserting {} chars (focus {} -> {})", text.chars().count(), self.focus0, now);
                 if self.focus0 != 0 && now != 0 && now != self.focus0 { self.dispatch(Event::FocusChanged); self.clip.send(Job::Copy(text)); return; }
                 let px = self.proxy.clone();
                 self.clip.send(Job::Insert { text, terminal: platform::focus_is_terminal(), reply: Box::new(move |r| { let _ = px.send_event(Ev::Inserted(r)); }) });
@@ -552,7 +555,7 @@ impl ApplicationHandler<Ev> for App {
                     }
                 }
             }
-            Ev::Inserted(r) => match r {
+            Ev::Inserted(r) => { log::info!("dictator: insert result {r:?}"); match r {
                 InsertResult::Inserted => self.dispatch(Event::Inserted),
                 InsertResult::CopiedOnly => {
                     self.note_copy_only = true;
@@ -560,7 +563,7 @@ impl ApplicationHandler<Ev> for App {
                     self.dispatch(Event::FocusChanged);
                 }
                 InsertResult::Failed => { self.note_copy_only = true; self.dispatch(Event::FocusChanged); }
-            },
+            } }
             Ev::PortalReady(ok) => { self.hotkey_ok = ok; self.refresh_tray(); }
             Ev::Quit => { el.exit(); }
         }
