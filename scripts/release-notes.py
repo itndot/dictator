@@ -25,7 +25,7 @@ def site(v, path, lang):
     d = datetime.date.today()
     date = f"{d.day} {MONTHS_RU[d.month-1]} {d.year}" if lang == "ru" else f"{MONTHS_EN[d.month-1]} {d.day}, {d.year}"
     ver = (f"Версия {v} · {date}" if lang == "ru" else f"Version {v} · {date}")
-    items = "".join(f"<li>{inline(b)}</li>" for b in bullets(sections(v)[lang])[:4])
+    items = "".join(f"<li>{inline(b)}</li>" for b in bullets(sections(v)[lang])[:3])
     t = open(path, encoding="utf-8").read()
     for key, val in (("ver", ver), ("notes", f"<ul>{items}</ul>")):
         t, n = re.subn(rf"(<!--REL:{key}-->).*?(<!--/REL:{key}-->)", lambda m: m.group(1) + val + m.group(2), t, flags=re.S)
