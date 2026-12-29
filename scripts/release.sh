@@ -21,14 +21,18 @@ gh auth status >/dev/null 2>&1 || die "gh не авторизован"
 gh release view "v$V" -R "$REPO" >/dev/null 2>&1 && die "релиз v$V уже существует"
 [ -f "dist-extra/release-notes/$V.md" ] || die "нет dist-extra/release-notes/$V.md"
 ./scripts/check-public.sh
-COMMIT=$(git rev-parse HEAD)
+COMMIT="${RELEASE_COMMIT:-$(git rev-parse HEAD)}"   # коммит, из которого собрана сборка (при REUSE_BUILD=1 его можно задать явно)
 
 # 2. сборка, DMG (с нотаризацией при NOTARIZE=1)
-UNIVERSAL=1 ./apps/macos/build.sh ${NOTARIZE:+--notarize}
-./scripts/make-dmg.sh build/Dictator.app
 DMG="dist/Dictator-$V.dmg"
+# REUSE_BUILD=1 — продолжить прерванный выпуск с уже нотаризованным dist/Dictator-<версия>.dmg, не собирая заново
+if [ "${REUSE_BUILD:-0}" = "1" ] && [ -f "$DMG" ]; then echo "release: беру готовый $DMG"; else
+  UNIVERSAL=1 ./apps/macos/build.sh ${NOTARIZE:+--notarize}
+  ./scripts/make-dmg.sh build/Dictator.app
+fi
 
 # 3. описание версии (ru + en) и appcast без дельт; ссылки новых версий — на GitHub Releases, старые остаются на раздаче
+rm -f dist/Dictator.dmg dist/*.delta   # дубликаты и дельты не нужны: generate_appcast считает Dictator.dmg второй копией версии
 python3 -I scripts/release-notes.py combined "$V" > "dist/Dictator-$V.md"
 vendor/sparkle/bin/generate_appcast dist --embed-release-notes --maximum-deltas 0 --download-url-prefix "${FEED_URL%/*}/" -o dist/appcast.xml 2>&1 | tail -5
 python3 -I - "$FEED_URL" "$REPO" <<'PY'
