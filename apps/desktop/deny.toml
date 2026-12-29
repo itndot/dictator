@@ -1,0 +1,10 @@
+# Licence policy for the desktop shell: everything must be compatible with GPL-3.0-or-later.
+[graph]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+
+[licenses]
+allow = [
+  "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unlicense", "CC0-1.0",
+  "MPL-2.0", "Unicode-3.0", "Unicode-DFS-2016", "GPL-3.0-or-later", "GPL-3.0-only", "BSL-1.0", "OFL-1.1", "0BSD", "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.8
