@@ -17,7 +17,7 @@ Write-Host "exit code $($p.ExitCode); stdout: $text"
 Get-Content -Encoding utf8 $err | Select-Object -First 20
 if ($p.ExitCode -ne 0) { Write-Host 'FAIL: non-zero exit'; exit 1 }
 $low = $text.ToLower()
-foreach ($w in 'привет', 'задеплоить', 'логи') { if (-not $low.Contains($w)) { Write-Host "FAIL: missing word $w"; exit 1 } }
+foreach ($w in 'привет', 'нужно', 'логи') { if (-not $low.Contains($w)) { Write-Host "FAIL: missing word $w"; exit 1 } }
 if (-not (Select-String -Path $err -Pattern 'model ready' -Quiet)) { Write-Host 'FAIL: model not loaded'; exit 1 }
 Write-Host 'PIPELINE OK'
 

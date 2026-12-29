@@ -64,7 +64,7 @@ dictator --input-file ../../testdata/ru1.f32 --lang ru --no-hotkey --no-tray \
 ## How it is tested (CI)
 
 - Unit tests (`cargo test`), `cargo deny check licenses`, `dictator-core` tests on Windows and Linux.
-- Linux, x86_64 and arm64: Xvfb + openbox + PulseAudio with a virtual microphone. `xdotool` presses F6, `paplay` plays `testdata/ru1.f32` into the virtual mic, F6 again, and the test asserts that a Tk text field received the Russian sentence (four key words checked), that the log does not contain the text, and stores screenshots of the pill.
+- Linux, x86_64 and arm64: Xvfb + openbox + PulseAudio with a virtual microphone. an XTEST helper (python-xlib; `xdotool key F6` is used for window handling only, because on some systems it holds Alt to reach a higher keymap level) presses F6, `paplay` plays `testdata/ru1.f32` into the virtual mic, F6 again, and the test asserts that a Tk text field received the Russian sentence (five key words checked), that the log does not contain the text, and stores screenshots of the pill.
 - Windows: the whole pipeline from a file (tray + overlay created, recognition, state machine) and an attempt to paste into a WinForms text box with `SendInput`; the second part depends on the runner having an interactive desktop and is informational.
 
 ## Crates and licences

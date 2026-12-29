@@ -182,7 +182,7 @@ mod x11 {
             let sym = keysym(&spec.key).ok_or("unknown key")?;
             let kc = keycode(&self.conn, sym).ok_or("key is not on this keyboard")?;
             let m = mask(spec);
-            log::info!("dictator: grabbing hotkey (keycode {kc}, modifiers {m:#x})");
+            log::info!("dictator: grabbing the hotkey");
             let old = self.cur.lock().unwrap().take();
             if let Some(o) = &old { self.ungrab(o); }
             let mut ok = true;

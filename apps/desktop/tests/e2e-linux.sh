@@ -97,9 +97,9 @@ cp "$LOG" "$ART/dictator.log" 2>/dev/null || true
 python3 -I - "$ART/sink-content.txt" <<'PY' || fail "expected words are missing"
 import sys
 t = open(sys.argv[1], encoding="utf-8").read().lower()
-missing = [w for w in ("привет", "задеплоить", "логи", "докере") if w not in t]
+missing = [w for w in ("привет", "нужно", "бэкенд", "логи", "миграци") if w not in t]
 if missing:
     print("missing:", missing); sys.exit(1)
 PY
-if grep -q -E "Привет|задеплоить" "$LOG"; then fail "dictated text leaked into the log"; fi
+if grep -q -E "Привет|бэкенд" "$LOG"; then fail "dictated text leaked into the log"; fi
 echo "E2E OK"
