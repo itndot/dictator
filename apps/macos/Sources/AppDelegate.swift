@@ -181,6 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(recentsMenu())
         menu.addItem(.separator())
         menu.addItem(check(T.Strings.menuSpace, Settings.trailingSpace, #selector(toggleSpace)))
+        menu.addItem(punctMenu())
         menu.addItem(soundMenu())
         menu.addItem(uiLanguageMenu())
         menu.addItem(check(T.Strings.menuLogin, SMAppService.mainApp.status == .enabled, #selector(toggleLogin)))
@@ -252,6 +253,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc func clearRecents() { ctl.machine.clearRecents() }
     @objc func toggleSpace() { Settings.trailingSpace.toggle() }
+    func punctMenu() -> NSMenuItem {
+        let item = NSMenuItem(title: T.Strings.menuPunct, action: nil, keyEquivalent: ""); let m = NSMenu(); m.autoenablesItems = false
+        let bits = Settings.punctBits, mode = punctMode(bits: bits)
+        for (md, title) in [(PunctMode.asRecognized, T.Strings.punctAsIs), (.noFinalPeriod, T.Strings.punctNoFinal), (.none, T.Strings.punctNone)] {
+            let it = NSMenuItem(title: title, action: #selector(pickPunctMode(_:)), keyEquivalent: ""); it.target = self
+            it.tag = punctBits(for: md, current: bits); it.state = mode == md ? .on : .off; m.addItem(it)
+        }
+        if mode == .custom { let c = NSMenuItem(title: T.Strings.punctCustom, action: nil, keyEquivalent: ""); c.state = .on; c.isEnabled = false; m.addItem(c) }
+        m.addItem(.separator())
+        let boxes: [(PunctBit, String)] = [(.final, T.Strings.punctFinal), (.inner, T.Strings.punctInner), (.commas, T.Strings.punctCommas), (.questionExclaim, T.Strings.punctQE), (.dashColon, T.Strings.punctDash), (.capital, T.Strings.punctCapital)]
+        for (bit, title) in boxes {
+            let it = NSMenuItem(title: title, action: #selector(togglePunct(_:)), keyEquivalent: ""); it.target = self
+            it.tag = bit.rawValue; it.state = bits & bit.rawValue != 0 ? .on : .off; m.addItem(it)
+        }
+        item.submenu = m; return item
+    }
+    @objc func pickPunctMode(_ s: NSMenuItem) { Settings.punctBits = s.tag; AppLog.i("punctuation: mode \(punctMode(bits: s.tag)) bits=\(s.tag)") }
+    @objc func togglePunct(_ s: NSMenuItem) {
+        guard let bit = PunctBit(rawValue: s.tag) else { return }
+        Settings.punctBits = punctToggled(Settings.punctBits, bit); AppLog.i("punctuation: bits=\(Settings.punctBits)")
+    }
     func soundMenu() -> NSMenuItem {
         let item = NSMenuItem(title: T.Strings.menuSound, action: nil, keyEquivalent: ""); let m = NSMenu(); m.autoenablesItems = false
         let sets: [(String, String)] = [("default", T.Strings.soundDefault), ("walkie", T.Strings.soundWalkie), ("click", T.Strings.soundClick), ("glass", T.Strings.soundGlass), ("off", T.Strings.soundOff)]

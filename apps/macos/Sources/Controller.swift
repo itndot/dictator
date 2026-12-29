@@ -196,7 +196,9 @@ final class Controller {
             let (text, err) = engine.transcribe(pcm, lang: lang)
             if let text {
                 AppLog.i("recognition: \(String(format: "%.2f", Double(DispatchTime.now().uptimeNanoseconds - t0.uptimeNanoseconds) / 1e9)) s, \(text.count) chars")
-                DispatchQueue.main.async { self.send(DC_EV_RECOGNIZED, text: text) }
+                let bits = Settings.punctBits
+                let shown = bits == punctAll ? text : (dc_punct_apply(text, UInt32(bits), lang).map { String(cString: $0) } ?? text)
+                DispatchQueue.main.async { self.send(DC_EV_RECOGNIZED, text: shown) }
             } else {
                 AppLog.e("recognition failed: \(err) \(lerr)")
                 DispatchQueue.main.async { self.send(DC_EV_FAILED, arg: DC_ERR_GENERIC) }

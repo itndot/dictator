@@ -101,6 +101,18 @@ Loc.current = .en
 check(T.Strings.learnFailText.contains("{key}") && T.Strings.learnFailText.contains("unchanged"), "learn: текст ошибки (en)")
 Loc.current = .ru
 
+// ---- Знаки препинания: режимы и галочки ----
+check(punctMode(bits: 63) == .asRecognized && punctMode(bits: 62) == .noFinalPeriod && punctMode(bits: 0) == .none && punctMode(bits: 61) == .custom, "punct: режим по маске")
+check(punctBits(for: .noFinalPeriod, current: 5) == 62 && punctBits(for: .custom, current: 5) == 5 && punctBits(for: .asRecognized, current: 0) == 63, "punct: режим выставляет галочки")
+check(punctToggled(63, .final) == 62 && punctMode(bits: punctToggled(62, .commas)) == .custom && punctToggled(0, .capital) == 32 && punctToggled(punctToggled(63, .inner), .inner) == 63, "punct: ручная галочка → «свой набор»")
+check(PunctBit.allCases.map { $0.rawValue }.reduce(0, |) == 63, "punct: шесть битов покрывают маску")
+check(UserDefaults.standard.object(forKey: "punctBits") != nil || Settings.punctBits == 63, "punct: по умолчанию «как распознано»")
+Loc.current = .ru
+check(T.Strings.punctNoFinal == "Без точки в конце" && T.Strings.menuPunct == "Знаки препинания", "punct: русские строки")
+Loc.current = .en
+check(T.Strings.punctNoFinal == "No period at the end" && T.Strings.punctQE == "Question and exclamation marks", "punct: английские строки")
+Loc.current = .ru
+
 // ---- Локализация ----
 check(Loc.systemUILang(preferred: ["ru-RU", "en-US"]) == .ru, "loc: ru → русский")
 for l in ["uk-UA", "be-BY", "kk-KZ", "uk"] { check(Loc.systemUILang(preferred: [l]) == .ru, "loc: \(l) → русский") }

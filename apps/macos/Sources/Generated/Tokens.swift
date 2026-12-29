@@ -176,6 +176,17 @@ enum T {
         static var keySystemFmt: String { Loc.pick(ru: "Системная клавиша №{n}", en: "System key #{n}") }
         static var aboutBody: String { Loc.pick(ru: "Лицензия: GPL-3.0\nЛокальная диктовка: всё работает на этом Mac, без сети.\n\nБлагодарности:\n• tinyasr и модели TinyASR — Telegram (данные YODAS v3, CC BY 3.0)\n• Silero VAD — Silero Team (MIT)\n• Sparkle — Sparkle Project (MIT)\n\nИсходный код: https://github.com/itndot/dictator\nСайт команды: https://itndot.ru\nПодробнее — файл NOTICE в репозитории.", en: "License: GPL-3.0\nLocal dictation: everything runs on this Mac, no network.\n\nAcknowledgements:\n• tinyasr and TinyASR models — Telegram (YODAS v3 data, CC BY 3.0)\n• Silero VAD — Silero Team (MIT)\n• Sparkle — Sparkle Project (MIT)\n\nSource code: https://github.com/itndot/dictator\nTeam site: https://itndot.ru\nSee the NOTICE file in the repository for details.") }
         static var learnWaiting: String { Loc.pick(ru: "Жду нажатия…", en: "Waiting for a key press…") }
+        static var menuPunct: String { Loc.pick(ru: "Знаки препинания", en: "Punctuation") }
+        static var punctAsIs: String { Loc.pick(ru: "Как распознано", en: "As recognized") }
+        static var punctNoFinal: String { Loc.pick(ru: "Без точки в конце", en: "No period at the end") }
+        static var punctNone: String { Loc.pick(ru: "Без знаков", en: "No punctuation") }
+        static var punctCustom: String { Loc.pick(ru: "Свой набор", en: "Custom") }
+        static var punctFinal: String { Loc.pick(ru: "Точка в конце сообщения", en: "Period at the end of the message") }
+        static var punctInner: String { Loc.pick(ru: "Точки между предложениями", en: "Periods between sentences") }
+        static var punctCommas: String { Loc.pick(ru: "Запятые", en: "Commas") }
+        static var punctQE: String { Loc.pick(ru: "Вопросительный и восклицательный", en: "Question and exclamation marks") }
+        static var punctDash: String { Loc.pick(ru: "Тире и двоеточия", en: "Dashes and colons") }
+        static var punctCapital: String { Loc.pick(ru: "Заглавная буква в начале", en: "Capital letter at the start") }
     }
     enum Onboarding {
         static let width: Double = 560.0
