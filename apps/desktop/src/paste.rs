@@ -44,7 +44,9 @@ impl ClipWorker {
                     Job::Copy(t) => { set_text(&mut cb, &t); }
                     Job::Insert { text, terminal, reply } => {
                         let old = cb.as_mut().and_then(|c| c.get_text().ok());
-                        if !set_text(&mut cb, &text) { reply(InsertResult::Failed); continue; }
+                        if !set_text(&mut cb, &text) { log::warn!("dictator: could not set the clipboard"); reply(InsertResult::Failed); continue; }
+                        let back = cb.as_mut().and_then(|c| c.get_text().ok()).map(|t| t == text);
+                        log::info!("dictator: clipboard set, read-back matches: {back:?}");
                         std::thread::sleep(Duration::from_millis(30));
                         platform::wait_modifiers_released(crate::tokens::ms("limits.modifierWaitMs"));
                         match platform::send_paste(terminal) {

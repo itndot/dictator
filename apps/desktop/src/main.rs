@@ -32,7 +32,8 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::WindowId;
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// CI sets BETA_VERSION (e.g. 0.4.2-beta.14) so the About box matches the package name.
+const VERSION: &str = match option_env!("BETA_VERSION") { Some(v) => v, None => env!("CARGO_PKG_VERSION") };
 
 #[derive(Debug)]
 enum Ev {

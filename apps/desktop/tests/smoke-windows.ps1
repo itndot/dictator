@@ -63,5 +63,6 @@ $timer.Start()
 $got = $tb.Text
 Write-Host "text box contains: $got"
 Set-Content -Encoding utf8 (Join-Path $Art 'paste-textbox.txt') $got
+try { $clip = Get-Clipboard -Raw; Write-Host "clipboard after: [$clip]" } catch { Write-Host "clipboard read failed: $_" }
 if ($state.proc -and -not $state.proc.HasExited) { Stop-Process -Id $state.proc.Id -Force }
 if ($got.ToLower().Contains('привет')) { Write-Host 'PASTE OK' } else { Write-Host 'PASTE NOT VERIFIED (no interactive desktop or focus was not granted)'; exit 3 }
