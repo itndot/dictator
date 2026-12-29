@@ -35,6 +35,17 @@ Your results will differ on other hardware. Intel Macs were not measured.
 ## Privacy
 Audio is processed in memory and never written to disk. The log never contains recognised text, clipboard contents or letter/digit key codes. The network is used only for (1) the once-a-day update check and (2) downloading a model for a language you select, from a pinned tinyasr commit, size- and hash-verified.
 
+## Platforms
+
+| Platform | Status | Download |
+|---|---|---|
+| macOS 15+ (Apple Silicon) | stable | [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg) 路 `brew install --cask itndot/tap/dictator` |
+| Windows 10/11 x64 | **beta** | [Setup](<https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-windows-x64-setup.exe>) 路 [zip](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-windows-x64.zip) |
+| Linux, X11 | **beta** | x86_64: [AppImage](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-x86_64.AppImage) 路 [.deb](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-x86_64.deb); arm64: [AppImage](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-aarch64.AppImage) 路 [.deb](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-aarch64.deb) |
+| Linux, Wayland | experimental | same packages, not tested |
+
+The Windows and Linux builds are covered by automated tests but have not been tried on real machines yet, have no auto-update, and the Windows installer is unsigned (SmartScreen will warn). [Release notes](https://github.com/itndot/dictator/releases/tag/desktop-v0.4.3-beta.1) 路 [report problems](https://github.com/itndot/dictator/issues).
+
 ## Install
 1. Download [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg), drag Dictator to Applications. It is signed and notarised by Apple.
    Or with Homebrew: `brew install --cask itndot/tap/dictator`
@@ -55,7 +66,7 @@ Plain letters, digits, Space, Return, Tab and Delete are rejected on purpose. 鈱
 - Recognition happens once, after you stop (no live preview). Recordings are limited to 15 minutes.
 - The models are good, not perfect: IT jargon and proper names can be mangled.
 - Needs Accessibility to catch the hotkey and paste. Pasting is a simulated 鈱榁.
-- Windows and Linux ports are **not** implemented; only the groundwork exists (see below).
+- Windows and Linux ports are in beta (see Platforms above).
 
 ## Build from source
 Requirements: macOS 15+, Xcode command-line tools (Swift), Rust via [rustup](https://rustup.rs), Python 3.

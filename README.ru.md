@@ -35,6 +35,17 @@
 ## Приватность
 Звук обрабатывается в памяти и на диск не пишется. В логе нет распознанного текста, содержимого буфера и кодов букв/цифр. Сеть — только для (1) проверки обновлений раз в сутки и (2) докачки модели выбранного языка с закреплённого коммита tinyasr, с проверкой размера и хеша.
 
+## Платформы
+
+| Платформа | Статус | Скачать |
+|---|---|---|
+| macOS 15+ (Apple Silicon) | стабильно | [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg) · `brew install --cask itndot/tap/dictator` |
+| Windows 10/11 x64 | **бета** | [Установщик](<https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-windows-x64-setup.exe>) · [zip](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-windows-x64.zip) |
+| Linux, X11 | **бета** | x86_64: [AppImage](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-x86_64.AppImage) · [.deb](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-x86_64.deb); arm64: [AppImage](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-aarch64.AppImage) · [.deb](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-aarch64.deb) |
+| Linux, Wayland | экспериментально | те же пакеты, не проверялось |
+
+Сборки под Windows и Linux покрыты автотестами, но на живых машинах ещё не пробовались, автообновления нет, установщик Windows не подписан (SmartScreen предупредит). [Описание релиза](https://github.com/itndot/dictator/releases/tag/desktop-v0.4.3-beta.1) · [сообщить о проблеме](https://github.com/itndot/dictator/issues).
+
 ## Установка
 1. Скачай [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg), перетащи Dictator в «Программы». Подписан и нотаризован Apple.
    Или через Homebrew: `brew install --cask itndot/tap/dictator`
@@ -55,7 +66,7 @@
 - Распознавание один раз после остановки (без живого предпросмотра). Запись — до 15 минут.
 - Модели хорошие, но не идеальные: IT-жаргон и имена собственные бывают искажены.
 - Нужен Универсальный доступ — для клавиши и вставки (имитируется ⌘V).
-- Порты под Windows и Linux **не сделаны**; есть только основа (см. ниже).
+- Порты под Windows и Linux в бете (см. «Платформы» выше).
 
 ## Сборка из исходников
 Нужны: macOS 15+, Xcode command-line tools (Swift), Rust через [rustup](https://rustup.rs), Python 3.
