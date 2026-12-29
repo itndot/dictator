@@ -53,6 +53,8 @@ step "F6 → recording"
 xdotool windowfocus "$WIN"; sleep 0.3
 xdpyinfo | grep -i -E "xtest|number of extensions" || true
 xmodmap -pm 2>/dev/null | head -12 || true
+xmodmap -pke 2>/dev/null | grep -w -E "F6|F5|F7" || true
+xdotool key --window "$WIN" F9 2>&1 | head -2 || true
 xdotool key F6
 sleep 1.2
 if ! grep -q "state Idle -> Recording" "$LOG"; then
