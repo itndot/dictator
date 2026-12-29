@@ -33,7 +33,7 @@ using System; using System.Runtime.InteropServices;
 public class Fg { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte sc, int flags, int extra); }
 '@
-$form.Add_Shown({ [Fg]::keybd_event(0x12, 0, 0, 0); [Fg]::keybd_event(0x12, 0, 2, 0); $form.Activate(); [void][Fg]::SetForegroundWindow($form.Handle); $tb.Focus(); Write-Host "form handle $($form.Handle.ToInt64()) foreground $([Fg]::GetForegroundWindow().ToInt64())" })
+$form.Add_Shown({ $state.t0 = Get-Date; [Fg]::keybd_event(0x12, 0, 0, 0); [Fg]::keybd_event(0x12, 0, 2, 0); $form.Activate(); [void][Fg]::SetForegroundWindow($form.Handle); $tb.Focus(); Write-Host "form handle $($form.Handle.ToInt64()) foreground $([Fg]::GetForegroundWindow().ToInt64())" })
 $state = @{ proc = $null; started = $false; t0 = Get-Date; probed = $false }
 $state.keys = New-Object System.Collections.ArrayList
 $tb.Add_KeyDown({ param($s, $e) [void]$state.keys.Add("$($e.KeyCode)/ctrl=$($e.Control)") })
@@ -56,7 +56,7 @@ $timer.Add_Tick({
     $env:DICTATOR_MODELS = $Models
     $state.proc = Start-Process -FilePath $Exe -ArgumentList '--input-file', $Audio, '--lang', 'ru', '--auto-dictate', '--exit-after', '--allow-multiple', '--stderr-log', '--no-sound', '--hold-ms', '1500' -PassThru -RedirectStandardError (Join-Path $Art 'paste-stderr.txt')
   }
-  if ($state.started -and ((Get-Date) - $state.t0).TotalSeconds -gt 12) { $form.Close() }
+  if ($state.started -and ((Get-Date) - $state.t0).TotalSeconds -gt 30) { $form.Close() }
   if (-not $state.logged -and $state.started) { $state.logged = $true; Write-Host "before dictation: foreground $([Fg]::GetForegroundWindow().ToInt64()) form $($form.Handle.ToInt64())" }
   if ($tb.Text.Length -gt 20) {
     try { $bmp = New-Object System.Drawing.Bitmap([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height)
