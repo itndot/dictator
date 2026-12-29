@@ -159,8 +159,11 @@ mod x11 {
             // Blocks in wait_for_event: no timers, no wakeups while idle.
             std::thread::Builder::new().name("x11-hotkey".into()).spawn(move || {
                 let mut down = false;
+                let mut seen = 0u32;
+                log::info!("dictator: hotkey thread started");
                 loop {
                     let ev = match c2.wait_for_event() { Ok(e) => e, Err(e) => { log::warn!("dictator: hotkey thread stopped: {e}"); break; } };
+                    if seen < 12 { seen += 1; let d = format!("{ev:?}"); log::info!("dictator: x11 event {}", &d[..d.len().min(70)]); }
                     match ev {
                         Event::KeyPress(k) => {
                             let g = cur2.lock().unwrap();

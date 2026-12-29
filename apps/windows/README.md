@@ -1,2 +1,2 @@
-# Dictator для Windows — заглушка
-Порт не написан. Что и как делать — см. [docs/PORTING.md](../../docs/PORTING.md). Ядро: `core/` (C API: `core/include/dictator_core.h`), токены дизайна: `design/tokens.json`.
+# Dictator для Windows
+Бета-порт живёт в [apps/desktop](../desktop/README.md) (один крейт на Windows и Linux). Каталог оставлен как указатель.
