@@ -57,7 +57,7 @@ Linux runtime libraries: `libasound2`, `libxkbcommon0`, `libxkbcommon-x11-0`, `l
 
 ```sh
 dictator --input-file ../../testdata/ru1.f32 --lang ru --no-hotkey --no-tray \
-         --auto-dictate --insert stdout --exit-after --allow-multiple --stderr-log
+         --auto-dictate --insert stdout --exit-after --allow-multiple --stderr-log --no-sound
 ```
 `--input-file` takes 16 kHz mono little-endian float32 and replaces the microphone; `--insert stdout` prints the text instead of pasting; `--auto-dictate` presses the hotkey twice by itself. `dictator --toggle` sends "hotkey" to the running instance.
 
@@ -65,7 +65,7 @@ dictator --input-file ../../testdata/ru1.f32 --lang ru --no-hotkey --no-tray \
 
 - Unit tests (`cargo test`), `cargo deny check licenses`, `dictator-core` tests on Windows and Linux.
 - Linux, x86_64 and arm64: Xvfb + openbox + PulseAudio with a virtual microphone. an XTEST helper (python-xlib; `xdotool key F6` is used for window handling only, because on some systems it holds Alt to reach a higher keymap level) presses F6, `paplay` plays `testdata/ru1.f32` into the virtual mic, F6 again, and the test asserts that a Tk text field received the Russian sentence (five key words checked), that the log does not contain the text, and stores screenshots of the pill.
-- Windows: the whole pipeline from a file (tray + overlay created, recognition, state machine) and an attempt to paste into a WinForms text box with `SendInput`; the second part depends on the runner having an interactive desktop and is informational.
+- Windows (`windows-latest`, which has an interactive desktop): the whole pipeline from a file (tray + overlay created, recognition, state machine), and a paste with `SendInput` into a WinForms text box; the screenshot with the pill and the pasted text is in the run's `smoke-windows` artifact. The paste step is `continue-on-error` because it depends on the runner's desktop and had harness-timing flakes while it was being developed; read its log, not just the job colour.
 
 ## Crates and licences
 
