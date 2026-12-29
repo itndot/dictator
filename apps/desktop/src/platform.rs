@@ -60,7 +60,8 @@ mod imp {
     fn active(c: &RustConnection, root: u32) -> Option<u32> {
         let a = atom(c, "_NET_ACTIVE_WINDOW")?;
         let r = c.get_property(false, root, a, AtomEnum::WINDOW, 0, 1).ok()?.reply().ok()?;
-        r.value32()?.next().filter(|w| *w != 0)
+        let w = r.value32()?.next();
+        w.filter(|w| *w != 0)
     }
 
     pub fn focus_id() -> u64 {

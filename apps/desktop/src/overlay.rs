@@ -313,6 +313,7 @@ impl Overlay {
             .with_position(PhysicalPosition::new(cx - (w0 * scale / 2.0) as i32, bottom - (hgt * scale) as i32));
         #[cfg(target_os = "linux")]
         {
+            use raw_window_handle::HasDisplayHandle;
             use winit::platform::x11::{WindowAttributesExtX11, WindowType};
             if el.owned_display_handle().display_handle().map(|h| matches!(h.as_raw(), raw_window_handle::RawDisplayHandle::Xlib(_) | raw_window_handle::RawDisplayHandle::Xcb(_))).unwrap_or(false) {
                 attrs = attrs.with_override_redirect(true).with_x11_window_type(vec![WindowType::Notification]);
