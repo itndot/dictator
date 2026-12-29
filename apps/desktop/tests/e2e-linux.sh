@@ -42,13 +42,16 @@ xdotool windowactivate --sync "$WIN" 2>/dev/null || xdotool windowfocus "$WIN"
 sleep 0.5
 
 step "XTEST sanity (no Dictator yet)"
-xev -root -event keyboard >"$ART/xev-pre.log" 2>&1 & XP=$!
+stdbuf -oL xev -root -event keyboard >"$ART/xev-pre.log" 2>&1 & XP=$!
 sleep 0.7
 xdotool key F6
 sleep 0.5
 kill $XP 2>/dev/null || true
 grep -E "KeyPress|keycode" "$ART/xev-pre.log" | head -4 || true
 echo "xev lines: $(wc -l < "$ART/xev-pre.log")"
+xdotool windowfocus "$WIN"; sleep 0.3; xdotool type --delay 50 abc; sleep 0.8
+echo "sink after typing: [$(cat "$W/sink.txt")]"
+xdotool getwindowfocus getwindowname || true
 
 step "start dictator"
 "$BIN" --lang ru --stderr-log >"$ART/dictator.out" 2>&1 & DPID=$!; PIDS+=($DPID)
@@ -64,7 +67,7 @@ xdpyinfo | grep -i -E "xtest|number of extensions" || true
 xmodmap -pm 2>/dev/null | head -12 || true
 xmodmap -pke 2>/dev/null | grep -w -E "F6|F5|F7" || true
 xdotool key --window "$WIN" F9 2>&1 | head -2 || true
-xev -root -event keyboard >"$ART/xev.log" 2>&1 & XEVPID=$!; PIDS+=($XEVPID)
+stdbuf -oL xev -root -event keyboard >"$ART/xev.log" 2>&1 & XEVPID=$!; PIDS+=($XEVPID)
 sleep 0.5
 xdotool key F6
 sleep 1.2
