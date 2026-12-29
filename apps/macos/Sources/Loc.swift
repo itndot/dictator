@@ -45,8 +45,8 @@ enum Loc {
     static func pick(ru: String, en: String) -> String { current == .ru ? ru : en }
 }
 
-/// Бренд it&. — адрес и цвет знака (амперсанд всегда #547AFF). Адрес бренда — в одном месте.
+/// Бренд it&. — адрес и цвет знака (амперсанд всегда #00AEEF). Адрес бренда — в одном месте.
 enum Brand {
     static let url = "https://itndot.ru"
-    static let blue = "#547AFF"
+    static let blue = "#00AEEF"
 }
