@@ -4,7 +4,15 @@ enum Settings {
     static let d = UserDefaults.standard
     static var language: String { get { d.string(forKey: "language") ?? "ru" } set { d.set(newValue, forKey: "language") } }
     static var trailingSpace: Bool { get { d.object(forKey: "trailingSpace") as? Bool ?? true } set { d.set(newValue, forKey: "trailingSpace") } }
-    static var sounds: Bool { get { d.object(forKey: "sounds") as? Bool ?? true } set { d.set(newValue, forKey: "sounds") } }
+    /// Язык интерфейса: "auto" | "ru" | "en".
+    static var uiLanguage: String { get { d.string(forKey: "uiLanguage") ?? "auto" } set { d.set(newValue, forKey: "uiLanguage") } }
+    /// Набор звуков: "default" | "walkie" | "click" | "glass" | "off". Старый флаг sounds=false → "off".
+    static var soundSet: String {
+        get { d.string(forKey: "soundSet") ?? ((d.object(forKey: "sounds") as? Bool ?? true) ? "default" : "off") }
+        set { d.set(newValue, forKey: "soundSet") }
+    }
+    static var sounds: Bool { soundSet != "off" }
+    static var hasPriorUse: Bool { ["hotkeyCode", "hotkeyMods", "auxKeyCode", "sounds", "trailingSpace", "loginConfigured"].contains { d.object(forKey: $0) != nil } }
     /// Основная клавиша: обычный keycode (97 = F6) + модификаторы (маска ⌃⌥⇧⌘), либо aux-код системной клавиши (NX_SYSDEFINED).
     static var hotkeyCode: Int { get { d.object(forKey: "hotkeyCode") as? Int ?? 97 } set { d.set(newValue, forKey: "hotkeyCode") } }
     static var hotkeyMods: Int { get { d.object(forKey: "hotkeyMods") as? Int ?? 0 } set { d.set(newValue, forKey: "hotkeyMods") } }

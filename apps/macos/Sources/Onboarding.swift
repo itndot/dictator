@@ -19,6 +19,8 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
 
     final class Row { let button = NSButton(); let done = NSStackView(); let title = NSTextField(labelWithString: ""); let sub = NSTextField(labelWithString: "") ; var card = NSView() }
 
+    /// Язык интерфейса сменился: закрыть окно, при следующем показе оно соберётся заново.
+    func resetForLanguage() { window?.orderOut(nil); window = nil }
     func show() {
         if window == nil { build() }
         refresh()

@@ -30,7 +30,7 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate {
     /// file — имя .tzf (например "de.tzf"); результат кладётся в Settings.modelsDir.
     func download(file: String, progress: @escaping (Double) -> Void, completion: @escaping (Result<Void, DLError>) -> Void) {
         guard let m = Self.manifest, let e = m.files[file + ".gz"], let url = URL(string: m.base + file + ".gz") else {
-            completion(.failure(DLError(msg: "нет в манифесте"))); return
+            completion(.failure(DLError(msg: "not in manifest"))); return
         }
         self.file = file; entry = e; onProgress = progress; self.completion = completion
         destination = Settings.modelsDir.appendingPathComponent(file)
@@ -49,7 +49,7 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate {
     func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo tmp: URL) {
         // tmp удалится после возврата — переносим сразу
         let keep = FileManager.default.temporaryDirectory.appendingPathComponent("dictator-\(UUID().uuidString).gz")
-        do { try FileManager.default.moveItem(at: tmp, to: keep) } catch { finish(.failure(DLError(msg: "диск: \(error.localizedDescription)"))); return }
+        do { try FileManager.default.moveItem(at: tmp, to: keep) } catch { finish(.failure(DLError(msg: "disk: \(error.localizedDescription)"))); return }
         guard let e = entry else { return }
         if let code = (downloadTask.response as? HTTPURLResponse)?.statusCode, code != 200 { try? FileManager.default.removeItem(at: keep); finish(.failure(DLError(msg: "HTTP \(code)"))); return }
         let dest = destination!
@@ -74,23 +74,23 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate {
     /// Проверка размера и git-blob sha1 (sha1("blob <size>\0" + содержимое)), распаковка во временный файл, атомарный rename.
     static func verifyAndInstall(gz: URL, expected e: Entry, dest: URL) -> Result<Void, DLError> {
         let size = ((try? FileManager.default.attributesOfItem(atPath: gz.path)[.size]) as? NSNumber)?.int64Value ?? -1
-        guard size == e.size else { return .failure(DLError(msg: "размер \(size) ≠ \(e.size)")) }
-        guard let h = try? FileHandle(forReadingFrom: gz) else { return .failure(DLError(msg: "чтение")) }
+        guard size == e.size else { return .failure(DLError(msg: "size \(size) ≠ \(e.size)")) }
+        guard let h = try? FileHandle(forReadingFrom: gz) else { return .failure(DLError(msg: "read")) }
         var sha = Insecure.SHA1(); sha.update(data: Data("blob \(size)\0".utf8))
         while let chunk = try? h.read(upToCount: 1 << 20), !chunk.isEmpty { sha.update(data: chunk) }
         try? h.close()
         let hex = sha.finalize().map { String(format: "%02x", $0) }.joined()
-        guard hex == e.sha else { return .failure(DLError(msg: "хеш не совпал")) }
+        guard hex == e.sha else { return .failure(DLError(msg: "hash mismatch")) }
         let tmp = dest.appendingPathExtension("part")
         try? FileManager.default.removeItem(at: tmp)
         FileManager.default.createFile(atPath: tmp.path, contents: nil)
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/gunzip"); p.arguments = ["-c", gz.path]
-        guard let out = try? FileHandle(forWritingTo: tmp) else { return .failure(DLError(msg: "запись")) }
+        guard let out = try? FileHandle(forWritingTo: tmp) else { return .failure(DLError(msg: "write")) }
         p.standardOutput = out
         do { try p.run(); p.waitUntilExit() } catch { return .failure(DLError(msg: "gunzip")) }
         try? out.close()
         let outSize = ((try? FileManager.default.attributesOfItem(atPath: tmp.path)[.size]) as? NSNumber)?.int64Value ?? 0
-        guard p.terminationStatus == 0, outSize > 10_000_000 else { try? FileManager.default.removeItem(at: tmp); return .failure(DLError(msg: "распаковка")) }
+        guard p.terminationStatus == 0, outSize > 10_000_000 else { try? FileManager.default.removeItem(at: tmp); return .failure(DLError(msg: "unpack")) }
         do {
             if FileManager.default.fileExists(atPath: dest.path) { try FileManager.default.removeItem(at: dest) }
             try FileManager.default.moveItem(at: tmp, to: dest)   // атомарный rename в пределах одного тома

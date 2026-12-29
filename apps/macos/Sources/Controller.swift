@@ -36,9 +36,9 @@ final class Controller {
         asrQueue.async { [self] in
             let (t, err) = engine.load(lang)
             DispatchQueue.main.async {
-                if let t, t > 0 { self.coldLoadSeconds = t; AppLog.i("модель загружена: \(lang), \(String(format: "%.2f", t)) с") }
+                if let t, t > 0 { self.coldLoadSeconds = t; AppLog.i("model loaded: \(lang), \(String(format: "%.2f", t)) s") }
                 self.machine.modelLoading = false; self.loadingText = nil
-                if t == nil { AppLog.e("модель не загрузилась: \(lang): \(err)") }
+                if t == nil { AppLog.e("model failed to load: \(lang): \(err)") }
             }
         }
     }
@@ -51,8 +51,8 @@ final class Controller {
         if engine.hasModel(code), !(info.map { ModelDownloader.isStale(file: $0.file) } ?? false) { Settings.language = code; preloadModel(); return }
         guard let info else { return }
         let d = ModelDownloader(); downloader = d
-        let mb = (ModelDownloader.manifest?.files[info.file + ".gz"]?.size).map { String($0 / 1_000_000) + " МБ" } ?? "?"
-        AppLog.i("докачка модели: \(code) (\(info.file), ~\(mb)) начата")
+        let mb = (ModelDownloader.manifest?.files[info.file + ".gz"]?.size).map { String($0 / 1_000_000) + " MB" } ?? "?"
+        AppLog.i("model download: \(code) (\(info.file), ~\(mb)) started")
         machine.modelLoading = true; loadingText = T.Strings.downloading
         overlay.show(.loading(T.Strings.downloading))
         var last = -1
@@ -64,9 +64,9 @@ final class Controller {
             self.downloader = nil; self.machine.modelLoading = false; self.loadingText = nil
             switch r {
             case .success:
-                AppLog.i("докачка модели: \(code) готова"); self.overlay.hide(); Settings.language = code; self.preloadModel()
+                AppLog.i("model download: \(code) finished"); self.overlay.hide(); Settings.language = code; self.preloadModel()
             case .failure(let e):
-                AppLog.e("докачка модели: \(code) не удалась: \(e.msg)")
+                AppLog.e("model download: \(code) failed: \(e.msg)")
                 self.overlay.show(.status(icon: "exclamationmark.triangle.fill", color: T.Accent.error, text: T.Strings.downloadFailed))
                 self.overlay.hide(after: T.Hold.errorMs / 1000)
             }
@@ -82,7 +82,7 @@ final class Controller {
         t.setEventHandler { [weak self] in
             guard let self, self.machine.state == DC_STATE_IDLE else { return }
             self.asrQueue.async { self.engine.unload() }
-            AppLog.i("модель выгружена (простой)")
+            AppLog.i("model unloaded (idle)")
             self.unloadTimer = nil
         }
         t.resume(); unloadTimer = t
@@ -133,7 +133,7 @@ final class Controller {
             case DC_ERR_NO_SPEECH: text = T.Strings.errNoSpeech
             default: text = T.Strings.errGeneric
             }
-            AppLog.w("ошибка показана пользователю: \(text)")
+            AppLog.w("error shown to the user: \(text)")
             overlay.show(.status(icon: "exclamationmark.triangle.fill", color: T.Accent.error, text: text))
             overlay.hide(after: T.Hold.errorMs / 1000); scheduleUnload()
         }
@@ -142,9 +142,18 @@ final class Controller {
     // MARK: звуки
     private func play(_ s: Int32) {
         guard Settings.sounds else { return }
-        let name = ["start", "stop", "error"][Int(max(0, min(2, s)))]
-        if sounds[name] == nil, let u = Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "sounds") { sounds[name] = NSSound(contentsOf: u, byReference: true) }
-        sounds[name]?.stop(); sounds[name]?.play()
+        playSound(["start", "stop", "error"][Int(max(0, min(2, s)))], set: Settings.soundSet)
+    }
+    private func playSound(_ name: String, set: String) {
+        let key = set + "/" + name
+        if sounds[key] == nil, let u = Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "sounds/" + set) { sounds[key] = NSSound(contentsOf: u, byReference: true) }
+        sounds[key]?.stop(); sounds[key]?.play()
+    }
+    /// Выбор набора в меню: проигрывает пару «старт — стоп».
+    func previewSounds(_ set: String) {
+        guard set != "off" else { return }
+        playSound("start", set: set)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in self?.playSound("stop", set: set) }
     }
 
     // MARK: запись
@@ -165,31 +174,31 @@ final class Controller {
         target = Inserter.captureTarget()
         do { try audio.start(maxSeconds: Int(T.Limits.maxRecordingSeconds)) }
         catch {
-            AppLog.e("запись: не стартовала: \(error.localizedDescription)")
+            AppLog.e("recording: failed to start: \(error.localizedDescription)")
             send(DC_EV_AUDIO_FAILED, arg: DC_ERR_GENERIC); return
         }
         // Если модель выгружена по таймауту — грузим параллельно записи.
         let lang = Settings.language
         asrQueue.async { [self] in _ = engine.load(lang) }
-        recStart = Date(); AppLog.i("запись: старт, язык \(lang)")
+        recStart = Date(); AppLog.i("recording: start, language \(lang)")
         send(DC_EV_AUDIO_STARTED)
     }
 
     private func finishRecording() {
         let pcm = audio.stop()
-        AppLog.i("запись: стоп, \(String(format: "%.1f", Double(pcm.count) / 16000)) с аудио (на часах \(String(format: "%.1f", -(recStart?.timeIntervalSinceNow ?? 0))) с)"); recStart = nil
+        AppLog.i("recording: stop, \(String(format: "%.1f", Double(pcm.count) / 16000)) s of audio (wall clock \(String(format: "%.1f", -(recStart?.timeIntervalSinceNow ?? 0))) s)"); recStart = nil
         target = Inserter.captureTarget() ?? target
         let lang = Settings.language
-        if Double(pcm.count) < T.Limits.minRecordingMs * 16 { AppLog.i("запись слишком короткая, пропуск"); later(DC_EV_RECOGNIZED, text: ""); return }
+        if Double(pcm.count) < T.Limits.minRecordingMs * 16 { AppLog.i("recording too short, skipped"); later(DC_EV_RECOGNIZED, text: ""); return }
         asrQueue.async { [self] in
             let (_, lerr) = engine.load(lang)
             let t0 = DispatchTime.now()
             let (text, err) = engine.transcribe(pcm, lang: lang)
             if let text {
-                AppLog.i("распознавание: \(String(format: "%.2f", Double(DispatchTime.now().uptimeNanoseconds - t0.uptimeNanoseconds) / 1e9)) с, \(text.count) симв.")
+                AppLog.i("recognition: \(String(format: "%.2f", Double(DispatchTime.now().uptimeNanoseconds - t0.uptimeNanoseconds) / 1e9)) s, \(text.count) chars")
                 DispatchQueue.main.async { self.send(DC_EV_RECOGNIZED, text: text) }
             } else {
-                AppLog.e("распознавание не удалось: \(err) \(lerr)")
+                AppLog.e("recognition failed: \(err) \(lerr)")
                 DispatchQueue.main.async { self.send(DC_EV_FAILED, arg: DC_ERR_GENERIC) }
             }
         }
@@ -199,7 +208,7 @@ final class Controller {
         let out = Settings.trailingSpace ? text + " " : text
         Inserter.insert(out, target: target) { [self] r in
             DispatchQueue.main.async {
-                AppLog.i("вставка: " + (r == .pasted ? "вставлено" : r == .copiedFocusChanged ? "скопировано (фокус сменился)" : "скопировано (поле пароля)"))
+                AppLog.i("insert: " + (r == .pasted ? "pasted" : r == .copiedFocusChanged ? "copied (focus changed)" : "copied (password field)"))
                 switch r { case .pasted: self.send(DC_EV_INSERTED); case .copiedFocusChanged: self.send(DC_EV_FOCUS_CHANGED); case .copiedSecure: self.send(DC_EV_SECURE_FIELD) }
             }
         }

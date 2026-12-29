@@ -57,7 +57,7 @@ private let tapCallback: CGEventTapCallBack = { _, type, event, _ in
     case .tapDisabledByTimeout, .tapDisabledByUserInput:
         if let t = hk.tap { CGEvent.tapEnable(tap: t, enable: true) }
         let n = hk.tapDisabledCount.add(1, ordering: .relaxed).newValue
-        DispatchQueue.main.async { AppLog.w("event tap отключался системой (\(type == .tapDisabledByTimeout ? "timeout" : "user input")), включён снова, раз: \(n)") }
+        DispatchQueue.main.async { AppLog.w("event tap was disabled by the system (\(type == .tapDisabledByTimeout ? "timeout" : "user input")), re-enabled, times: \(n)") }
         return Unmanaged.passUnretained(event)
     case .flagsChanged:
         // правый ⌥/⌘ как одиночная клавиша: «нажал и отпустил, ничего больше». События не глотаем.
@@ -107,21 +107,22 @@ final class HotkeyMonitor {
             | (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.rightMouseDown.rawValue) | (1 << CGEventType.otherMouseDown.rawValue)
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                           eventsOfInterest: mask, callback: tapCallback, userInfo: nil) else {
-            AppLog.e("event tap: создать не удалось (AXIsProcessTrusted=\(AXIsProcessTrusted()), ListenEvent=\(CGPreflightListenEventAccess()))")
+            AppLog.e("event tap: could not create (AXIsProcessTrusted=\(AXIsProcessTrusted()), ListenEvent=\(CGPreflightListenEventAccess()))")
             return false
         }
         HotkeyShared.shared.tap = tap
         source = CFMachPortCreateRunLoopSource(nil, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
-        AppLog.i("event tap: создан и включён")
+        AppLog.i("event tap: created and enabled")
         return true
     }
 }
 
 /// Названия клавиш для интерфейса.
 enum KeyNames {
-    static let names: [Int: String] = [61: "правый ⌥", 54: "правый ⌘", 50: "`", 10: "§", 122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
+    static var names: [Int: String] { base.merging([61: T.Strings.keyRightOpt, 54: T.Strings.keyRightCmd]) { $1 } }
+    private static let base: [Int: String] = [50: "`", 10: "§", 122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
         105: "F13", 107: "F14", 113: "F15", 106: "F16", 64: "F17", 79: "F18", 80: "F19", 90: "F20", 49: "Space", 36: "Return", 48: "Tab", 51: "Delete",
         123: "←", 124: "→", 125: "↓", 126: "↑", 114: "Help", 115: "Home", 116: "Page Up", 117: "⌦", 119: "End", 121: "Page Down", 53: "Esc"]
     static func mods(_ m: Int) -> String {
@@ -129,9 +130,9 @@ enum KeyNames {
         return (f & CGEventFlags.maskControl.rawValue != 0 ? "⌃" : "") + (f & CGEventFlags.maskAlternate.rawValue != 0 ? "⌥" : "")
             + (f & CGEventFlags.maskShift.rawValue != 0 ? "⇧" : "") + (f & CGEventFlags.maskCommand.rawValue != 0 ? "⌘" : "")
     }
-    static func describe(code: Int, mods m: Int) -> String { mods(m) + (names[code] ?? "клавиша \(code)") }
+    static func describe(code: Int, mods m: Int) -> String { mods(m) + (names[code] ?? T.Strings.keyFmt.replacingOccurrences(of: "{n}", with: "\(code)")) }
     static func describeCurrent() -> String {
-        if Settings.auxKeyCode >= 0 { return "Системная клавиша №\(Settings.auxKeyCode)" }
+        if Settings.auxKeyCode >= 0 { return T.Strings.keySystemFmt.replacingOccurrences(of: "{n}", with: "\(Settings.auxKeyCode)") }
         return describe(code: Settings.hotkeyCode, mods: Settings.hotkeyMods)
     }
 }

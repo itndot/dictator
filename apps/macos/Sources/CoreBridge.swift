@@ -2,12 +2,13 @@ import Foundation
 import CDictatorCore
 
 /// Тонкие обёртки над C API dictator-core. Вся логика (реестр языков, машина состояний, распознавание, ring/RMS) — в ядре.
-struct LangInfo { let index: Int; let code: String; let nameRu: String; let region: Int; let file: String }
+struct LangInfo { let index: Int; let code: String; let nameRu: String; let nameEn: String; let region: Int; let file: String }
 
 enum CoreRegistry {
     static let all: [LangInfo] = (0..<dc_lang_count()).map { i in
-        LangInfo(index: Int(i), code: String(cString: dc_lang_code(i)), nameRu: String(cString: dc_lang_name_ru(i)), region: Int(dc_lang_region(i)), file: String(cString: dc_lang_model_file(i)))
+        LangInfo(index: Int(i), code: String(cString: dc_lang_code(i)), nameRu: String(cString: dc_lang_name_ru(i)), nameEn: String(cString: dc_lang_name_en(i)), region: Int(dc_lang_region(i)), file: String(cString: dc_lang_model_file(i)))
     }
+    static func has(_ code: String) -> Bool { info(code) != nil }
     static func info(_ code: String) -> LangInfo? { all.first { $0.code.caseInsensitiveCompare(code) == .orderedSame } }
 }
 

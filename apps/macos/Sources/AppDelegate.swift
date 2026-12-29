@@ -18,11 +18,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Событийная перепроверка защищённого ввода (без таймеров). Источники: запуск, пробуждение, смена активной программы, открытие меню, конец диктовки.
     func refreshSecure(_ why: String) {
         let n = SecureInput.current()
-        if n != secure { AppLog.i("защищённый ввод (\(why)): " + (n.map { "включён — " + $0.title } ?? "выключен")); secure = n; updateIcon() }
+        if n != secure { AppLog.i("secure input (\(why)): " + (n.map { "on — " + $0.title } ?? "off")); secure = n; updateIcon() }
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let migrated = migrateOldDefaults()
+        // Первый запуск: язык диктовки по системному. Прежним пользователям язык не меняется.
+        var pendingDictationLang: String?
+        if let c = Loc.initialLanguage(existing: UserDefaults.standard.string(forKey: "language"), hadPriorUse: Settings.hasPriorUse, preferred: Locale.preferredLanguages, supported: CoreRegistry.has) {
+            if ctl.engine.hasModel(c) { Settings.language = c } else { Settings.language = "en"; pendingDictationLang = c }
+            AppLog.i("first launch: dictation language \(c)")
+        }
         logStartup(migrated: migrated)
         let hk = HotkeyShared.shared
         hk.keyCode.store(Settings.hotkeyCode, ordering: .relaxed)
@@ -30,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hk.auxCode.store(Settings.auxKeyCode, ordering: .relaxed)
         hk.onLearn = { [weak self] r in DispatchQueue.main.async { self?.finishLearning(r) } }
         onboarding.onAssign = { [weak self] in self?.startLearning() }
-        if migrated.registerLogin && ProcessInfo.processInfo.environment["DICTATOR_NO_HOTKEY"] == nil { do { try SMAppService.mainApp.register(); AppLog.i("автозапуск: зарегистрирован при миграции настроек") } catch { AppLog.e("автозапуск: не удалось зарегистрировать при миграции: \(error.localizedDescription)") } }
+        if migrated.registerLogin && ProcessInfo.processInfo.environment["DICTATOR_NO_HOTKEY"] == nil { do { try SMAppService.mainApp.register(); AppLog.i("login item: registered after settings migration") } catch { AppLog.e("login item: registration after migration failed: \(error.localizedDescription)") } }
         hk.onToggle = { [ctl] in DispatchQueue.main.async { ctl.send(DC_EV_HOTKEY) } }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -40,23 +46,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             self.updateIcon()
             let idle = self.ctl.state == DC_STATE_IDLE
-            if idle && !self.lastWasIdle { self.refreshSecure("после диктовки") }
+            if idle && !self.lastWasIdle { self.refreshSecure("after dictation") }
             self.lastWasIdle = idle
         }
         let wsnc = NSWorkspace.shared.notificationCenter
-        wsnc.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.refreshSecure("смена программы") }
-        wsnc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.refreshSecure("пробуждение") }
-        refreshSecure("запуск")
+        wsnc.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.refreshSecure("app switch") }
+        wsnc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.refreshSecure("wake") }
+        refreshSecure("launch")
         ctl.onNeedPermissions = { [weak self] in self?.onboarding.show() }
         updateIcon()
 
         // Права подхватываются событийно (без поллинга в простое).
         DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.accessibility.api"), object: nil, queue: .main) { [weak self] _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.logPermissions("изменение прав"); self?.ensureTap() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.logPermissions("permission change"); self?.ensureTap() }
         }
         onboarding.onFinished = { [weak self] in self?.ensureTap() }
-        onboarding.onPermChange = { [weak self] in self?.logPermissions("окно прав") }
-        logPermissions("запуск")
+        onboarding.onPermChange = { [weak self] in self?.logPermissions("permissions window") }
+        logPermissions("launch")
         // Тестовые хуки (только через переменные окружения; в обычном запуске не действуют): проверка цикла обновления без перехвата клавиш у рабочей копии.
         let env = ProcessInfo.processInfo.environment
         if env["DICTATOR_NO_HOTKEY"] == nil { ensureTap() }
@@ -77,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if env["DICTATOR_NO_HOTKEY"] != nil { return }
         if !onboarding.axOK || !onboarding.micOK { onboarding.show() }
-        ctl.preloadModel()
+        if let c = pendingDictationLang { ctl.preloadModel(); ctl.selectLanguage(c) } else { ctl.preloadModel() }
         // Автозапуск включён по умолчанию (один раз; дальше управляется из меню).
         if !UserDefaults.standard.bool(forKey: "loginConfigured") {
             UserDefaults.standard.set(true, forKey: "loginConfigured")
@@ -154,7 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: меню — строится только при открытии
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        refreshSecure("меню")
+        refreshSecure("menu")
         if let sd = secure {
             let t = NSMenuItem(title: sd.title, action: nil, keyEquivalent: ""); t.isEnabled = false; menu.addItem(t)
             let h = NSMenuItem(title: "", action: nil, keyEquivalent: ""); h.isEnabled = false
@@ -175,7 +181,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(recentsMenu())
         menu.addItem(.separator())
         menu.addItem(check(T.Strings.menuSpace, Settings.trailingSpace, #selector(toggleSpace)))
-        menu.addItem(check(T.Strings.menuSounds, Settings.sounds, #selector(toggleSounds)))
+        menu.addItem(soundMenu())
+        menu.addItem(uiLanguageMenu())
         menu.addItem(check(T.Strings.menuLogin, SMAppService.mainApp.status == .enabled, #selector(toggleLogin)))
         let au = check(T.Strings.menuAutoUpdate, updater.automatic, #selector(toggleAutoUpdate)); au.isEnabled = updater.configured; menu.addItem(au)
         menu.addItem(.separator())
@@ -195,18 +202,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let item = NSMenuItem(title: T.Strings.menuLanguage, action: nil, keyEquivalent: "")
         let m = NSMenu(); m.autoenablesItems = false
         func add(_ l: LangInfo, to menu: NSMenu) {
-            let it = NSMenuItem(title: l.nameRu, action: #selector(pickLanguage(_:)), keyEquivalent: "")
+            let it = NSMenuItem(title: Loc.current == .ru ? l.nameRu : l.nameEn, action: #selector(pickLanguage(_:)), keyEquivalent: "")
             it.target = self; it.representedObject = l.code
             it.state = l.code.caseInsensitiveCompare(cur) == .orderedSame ? .on : .off
             menu.addItem(it)
         }
-        let top = ["ru", "en", "uk"]
+        let top = Loc.current == .ru ? ["ru", "en", "uk"] : ["en", "ru", "uk"]
         for c in top { if let l = CoreRegistry.info(c) { add(l, to: m) } }
         let others = NSMenuItem(title: T.Strings.menuOtherLanguages, action: nil, keyEquivalent: "")
         let sub = NSMenu(); sub.autoenablesItems = false
         let regionNames = [T.Strings.regionEurope, T.Strings.regionAsia, T.Strings.regionMEA, T.Strings.regionAmericas]
         for r in 0..<4 {
-            let list = CoreRegistry.all.filter { $0.region == r && !top.contains($0.code) }.sorted { $0.nameRu.localizedCompare($1.nameRu) == .orderedAscending }
+            let list = CoreRegistry.all.filter { $0.region == r && !top.contains($0.code) }.sorted { (Loc.current == .ru ? $0.nameRu : $0.nameEn).localizedCompare(Loc.current == .ru ? $1.nameRu : $1.nameEn) == .orderedAscending }
             if list.isEmpty { continue }
             let ri = NSMenuItem(title: regionNames[r], action: nil, keyEquivalent: ""); let rm = NSMenu(); rm.autoenablesItems = false
             for l in list { add(l, to: rm) }
@@ -245,11 +252,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc func clearRecents() { ctl.machine.clearRecents() }
     @objc func toggleSpace() { Settings.trailingSpace.toggle() }
-    @objc func toggleSounds() { Settings.sounds.toggle() }
+    func soundMenu() -> NSMenuItem {
+        let item = NSMenuItem(title: T.Strings.menuSound, action: nil, keyEquivalent: ""); let m = NSMenu(); m.autoenablesItems = false
+        let sets: [(String, String)] = [("default", T.Strings.soundDefault), ("walkie", T.Strings.soundWalkie), ("click", T.Strings.soundClick), ("glass", T.Strings.soundGlass), ("off", T.Strings.soundOff)]
+        for (id, title) in sets {
+            if id == "off" { m.addItem(.separator()) }
+            let it = NSMenuItem(title: title, action: #selector(pickSoundSet(_:)), keyEquivalent: ""); it.target = self; it.representedObject = id
+            it.state = Settings.soundSet == id ? .on : .off; m.addItem(it)
+        }
+        item.submenu = m; return item
+    }
+    @objc func pickSoundSet(_ s: NSMenuItem) {
+        guard let id = s.representedObject as? String else { return }
+        Settings.soundSet = id; ctl.previewSounds(id)
+    }
+    func uiLanguageMenu() -> NSMenuItem {
+        let item = NSMenuItem(title: T.Strings.menuUILanguage, action: nil, keyEquivalent: ""); let m = NSMenu(); m.autoenablesItems = false
+        for (id, title) in [("auto", T.Strings.uiAuto), ("ru", T.Strings.uiRu), ("en", T.Strings.uiEn)] {
+            let it = NSMenuItem(title: title, action: #selector(pickUILanguage(_:)), keyEquivalent: ""); it.target = self; it.representedObject = id
+            it.state = Settings.uiLanguage == id ? .on : .off; m.addItem(it)
+        }
+        item.submenu = m; return item
+    }
+    @objc func pickUILanguage(_ s: NSMenuItem) {
+        guard let id = s.representedObject as? String else { return }
+        Settings.uiLanguage = id; Loc.reload(); onboarding.resetForLanguage()
+        AppLog.i("interface language: \(id) → \(Loc.current.rawValue)")
+    }
     @objc func toggleLogin() {
         do { if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() } }
-        catch { AppLog.e("автозапуск: \(error.localizedDescription)") }
-        AppLog.i("автозапуск: \(String(describing: SMAppService.mainApp.status))")
+        catch { AppLog.e("login item: \(error.localizedDescription)") }
+        AppLog.i("login item: \(String(describing: SMAppService.mainApp.status))")
     }
     @objc func checkUpdates() { updater.checkForUpdates() }
     @objc func toggleAutoUpdate() { updater.automatic.toggle() }
@@ -260,11 +293,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let url = "https://github.com/itndot/dictator"
         let r = (string as NSString).range(of: url)
         if r.location != NSNotFound { a.addAttribute(.link, value: URL(string: url)!, range: r) }
+        let site = (string as NSString).range(of: Brand.url)
+        if site.location != NSNotFound { a.addAttribute(.link, value: URL(string: Brand.url)!, range: site) }
+        // Фирменный знак «it&.»: амперсанд всегда синий, знак ведёт на сайт команды.
+        let brand = (string as NSString).range(of: "it&.")
+        if brand.location != NSNotFound {
+            a.addAttribute(.foregroundColor, value: NSColor(hex: Brand.blue), range: NSRange(location: brand.location + 2, length: 1))
+        }
         return a
     }
     @objc func about() {
         NSApp.activate(ignoringOtherApps: true)
-        NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Dictator", .applicationVersion: (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "", .credits: aboutCredits(string: T.Strings.aboutBrand + "\nЛицензия: GPL-3.0\nЛокальная диктовка: всё работает на этом Mac, без сети.\n\nБлагодарности:\n• tinyasr и модели TinyASR — Telegram (данные YODAS v3, CC BY 3.0)\n• Silero VAD — Silero Team (MIT)\n• Sparkle — Sparkle Project (MIT)\n\nИсходный код: https://github.com/itndot/dictator\nПодробнее — файл NOTICE в репозитории.")])
+        NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Dictator", .applicationVersion: (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "", .credits: aboutCredits(string: T.Strings.aboutBrand + "\n" + T.Strings.aboutBody)])
     }
     // MARK: обучение клавише
     var learnTimer: DispatchWorkItem?
@@ -275,7 +315,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let hk = HotkeyShared.shared
         var pre = learnPrecondition(axTrusted: AXIsProcessTrusted(), tapActive: hotkey.isActive, listenOK: CGPreflightListenEventAccess())
         if pre != .ok && pre != .needAccessibility { hotkey.start(); pre = learnPrecondition(axTrusted: AXIsProcessTrusted(), tapActive: hotkey.isActive, listenOK: CGPreflightListenEventAccess()) }
-        AppLog.i("обучение клавише: начато (\(pre))")
+        AppLog.i("key learning: started (\(pre))")
         guard pre == .ok else { showLearnPrecondition(pre); return }
         hk.learnSaw.store(false, ordering: .relaxed)
         hk.learn.store(true, ordering: .relaxed)
@@ -283,9 +323,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         learnTimer?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            if !hk.learnSaw.load(ordering: .relaxed) { AppLog.w("обучение клавише: за \(Int(T.Limits.learnTimeoutSeconds)) с не пришло ни одного события — система оставила клавишу себе или нет прав"); self.stopLearning(); self.learnFailed() }
+            if !hk.learnSaw.load(ordering: .relaxed) { AppLog.w("key learning: in \(Int(T.Limits.learnTimeoutSeconds)) s no events arrived — the system kept the key or permissions are missing"); self.stopLearning(); self.learnFailed() }
             else {   // события доходят, но подходящей клавиши не было — ждём ещё, но не бесконечно
-                let w2 = DispatchWorkItem { [weak self] in AppLog.i("обучение клавише: время вышло"); self?.stopLearning(); self?.ctl.overlay.hide() }
+                let w2 = DispatchWorkItem { [weak self] in AppLog.i("key learning: timed out"); self?.stopLearning(); self?.ctl.overlay.hide() }
                 self.learnTimer = w2; DispatchQueue.main.asyncAfter(deadline: .now() + 50, execute: w2)
             }
         }
@@ -311,9 +351,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard HotkeyShared.shared.learn.load(ordering: .relaxed) else { return }
         let hk = HotkeyShared.shared
         switch r {
-        case .cancelled: AppLog.i("обучение клавише: отменено (Esc)"); stopLearning(); ctl.overlay.hide(); return
+        case .cancelled: AppLog.i("key learning: cancelled (Esc)"); stopLearning(); ctl.overlay.hide(); return
         case .rejected:
-            AppLog.i("обучение клавише: отклонена обычная клавиша (печатает текст)")
+            AppLog.i("key learning: plain key rejected (types text)")
             ctl.overlay.show(.status(icon: "exclamationmark.triangle.fill", color: T.Accent.warning, text: T.Strings.learnRejectText))
             learnPromptWork?.cancel()
             let w = DispatchWorkItem { [weak self] in if HotkeyShared.shared.learn.load(ordering: .relaxed) { self?.showLearnPrompt() } }
@@ -321,22 +361,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         case .rare(let code):
             stopLearning(); ctl.overlay.hide()
-            AppLog.i("обучение клавише: редкая клавиша — запрошено подтверждение")
+            AppLog.i("key learning: rare key — confirmation requested")
             NSApp.activate(ignoringOtherApps: true)
             let a = NSAlert(); a.messageText = T.Strings.learnRareTitle; a.informativeText = T.Strings.learnRareText
             a.addButton(withTitle: T.Strings.learnRareOK); a.addButton(withTitle: T.Strings.learnCancel)
-            if a.runModal() == .alertFirstButtonReturn { applyHotkey(code: code, mods: 0); AppLog.i("обучение клавише: принято — \(KeyNames.describeCurrent()) (keycode=\(code))"); learnDoneHUD() }
-            else { AppLog.i("обучение клавише: подтверждение отклонено") }
+            if a.runModal() == .alertFirstButtonReturn { applyHotkey(code: code, mods: 0); AppLog.i("key learning: accepted — \(KeyNames.describeCurrent()) (keycode=\(code))"); learnDoneHUD() }
+            else { AppLog.i("key learning: confirmation declined") }
             return
         case .key(let code, let mods):
             stopLearning()
             applyHotkey(code: code, mods: mods)
-            AppLog.i("обучение клавише: принято — \(KeyNames.describeCurrent()) (keycode=\(code), mods=0x\(String(mods, radix: 16)))")
+            AppLog.i("key learning: accepted — \(KeyNames.describeCurrent()) (keycode=\(code), mods=0x\(String(mods, radix: 16)))")
         case .aux(let code):
             stopLearning()
             Settings.auxKeyCode = code; Settings.hotkeyCode = -1; Settings.hotkeyMods = 0
             hk.auxCode.store(code, ordering: .relaxed); hk.keyCode.store(-1, ordering: .relaxed); hk.keyMods.store(0, ordering: .relaxed)
-            AppLog.i("обучение клавише: принято — системная клавиша №\(code)")
+            AppLog.i("key learning: accepted — system key #\(code)")
         }
         learnDoneHUD()
     }
@@ -384,7 +424,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Перезапуск: дочерний sh переживает выход, ждёт секунду и открывает новую копию приложения.
     func relaunch() {
-        AppLog.i("перезапуск приложения по запросу пользователя")
+        AppLog.i("app relaunch requested by the user")
         AppLog.shared.flush()
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh")
         let envFlag = ProcessInfo.processInfo.environment["DICTATOR_NO_HOTKEY"] != nil ? "--env DICTATOR_NO_HOTKEY=1" : ""
@@ -399,16 +439,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var u = utsname(); uname(&u)
         let arch = withUnsafePointer(to: &u.machine) { $0.withMemoryRebound(to: CChar.self, capacity: 256) { String(cString: $0) } }
         try? FileManager.default.removeItem(at: AppLog.shared.dir.appendingPathComponent("keys.log"))   // старый диагностический лог
-        AppLog.i("запуск: Dictator \(i["CFBundleShortVersionString"] ?? "?") (build \(i["CFBundleVersion"] ?? "?")), \(Bundle.main.bundleIdentifier ?? "?"), macOS \(ProcessInfo.processInfo.operatingSystemVersionString), \(Report.hwModel()), \(arch), язык системы \(Locale.preferredLanguages.first ?? "?")")
-        AppLog.i("настройки: язык диктовки \(Settings.language), \(KeyNames.describeCurrent()) (keycode=\(Settings.hotkeyCode), mods=0x\(String(Settings.hotkeyMods, radix: 16)), aux=\(Settings.auxKeyCode)), автозапуск \(String(describing: SMAppService.mainApp.status))" + (migrated.copied > 0 ? ", перенесено настроек со старого id: \(migrated.copied)" : ""))
+        AppLog.i("launch: Dictator \(i["CFBundleShortVersionString"] ?? "?") (build \(i["CFBundleVersion"] ?? "?")), \(Bundle.main.bundleIdentifier ?? "?"), macOS \(ProcessInfo.processInfo.operatingSystemVersionString), \(Report.hwModel()), \(arch), system language \(Locale.preferredLanguages.first ?? "?")")
+        AppLog.i("settings: dictation language \(Settings.language), \(KeyNames.describeCurrent()) (keycode=\(Settings.hotkeyCode), mods=0x\(String(Settings.hotkeyMods, radix: 16)), aux=\(Settings.auxKeyCode)), login item \(String(describing: SMAppService.mainApp.status))" + (migrated.copied > 0 ? ", settings migrated from the old id: \(migrated.copied)" : ""))
     }
 
     func logPermissions(_ why: String) {
         let ax = AXIsProcessTrusted(), mic = AVCaptureDevice.authorizationStatus(for: .audio)
         let cur = (ax: ax, mic: mic == .authorized)
-        if let l = lastPerm, l == cur, why != "запуск" { return }
+        if let l = lastPerm, l == cur, why != "launch" { return }
         lastPerm = cur
-        AppLog.i("права (\(why)): Универсальный доступ=\(ax ? "да" : "нет"), Микрофон=\(["неизвестно", "ограничен", "запрещён", "да"][Int(mic.rawValue) % 4]), Мониторинг ввода=\(CGPreflightListenEventAccess() ? "да" : "нет"), event tap=\(hotkey.isActive ? "работает" : "нет")")
+        AppLog.i("permissions (\(why)): Accessibility=\(ax ? "yes" : "no"), Microphone=\(["unknown", "restricted", "denied", "yes"][Int(mic.rawValue) % 4]), Input Monitoring=\(CGPreflightListenEventAccess() ? "yes" : "no"), event tap=\(hotkey.isActive ? "running" : "no")")
     }
 
     @objc func showLog() {
@@ -421,7 +461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         let a = NSAlert()
         if let z = buildReport() {
-            AppLog.i("отчёт собран: \(z.lastPathComponent)")
+            AppLog.i("report collected: \(z.lastPathComponent)")
             a.messageText = T.Strings.reportDoneTitle; a.informativeText = T.Strings.reportDoneText; a.runModal()
             NSWorkspace.shared.activateFileViewerSelecting([z])
         } else {

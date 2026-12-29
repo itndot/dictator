@@ -81,84 +81,100 @@ enum T {
         static let learnTimeoutSeconds: Double = 10.0
     }
     enum Strings {
-        static let processing = "Разбираю…"
-        static let success = "Вставлено"
-        static let focusChanged = "Фокус сменился — скопировано"
-        static let errMic = "Нет доступа к микрофону"
-        static let errAccess = "Нужен Универсальный доступ"
-        static let errNoSpeech = "Речь не распознана"
-        static let errGeneric = "Не вышло. Попробуй ещё раз"
-        static let loading = "Готовлю модель…"
-        static let cancelled = "Отменено"
-        static let menuStart = "Начать диктовку"
-        static let menuStop = "Остановить и вставить"
-        static let menuBusy = "Обработка…"
-        static let menuLoading = "Готовлю модель…"
-        static let menuLanguage = "Язык"
-        static let menuOtherLanguages = "Другие языки"
-        static let menuRecents = "Последние"
-        static let menuEmpty = "История пуста"
-        static let menuClear = "Очистить историю"
-        static let menuCopied = "Скопировано"
-        static let menuSpace = "Пробел после текста"
-        static let menuSounds = "Звуки"
-        static let menuLogin = "Запускать при входе"
-        static let menuPermissions = "Права доступа…"
-        static let menuReport = "Собрать отчёт…"
-        static let menuShowLog = "Показать лог в Finder"
-        static let menuAbout = "О Dictator"
-        static let aboutBrand = "Dictator by it&."
-        static let menuQuit = "Выйти из Dictator"
-        static let regionEurope = "Европа"
-        static let regionAsia = "Азия"
-        static let regionMEA = "Ближний Восток и Африка"
-        static let regionAmericas = "Америка и Океания"
-        static let onbTitle = "Два разрешения — и можно диктовать"
-        static let onbSubtitle = "Dictator работает локально. Аудио и текст не покидают этот Mac."
-        static let onbMicTitle = "Микрофон"
-        static let onbMicText = "Чтобы слышать твою речь."
-        static let onbAxTitle = "Универсальный доступ"
-        static let onbAxText = "Чтобы ловить F6 и вставлять текст в активное поле."
-        static let onbAllow = "Разрешить…"
-        static let onbDone = "Готово"
-        static let onbReadyTitle = "Всё готово"
-        static let onbReadyText = "Нажми клавишу, которой будешь диктовать, затем говори и нажми её ещё раз."
-        static let onbStart = "Начать"
-        static let onbLogin = "Открыть Dictator при входе"
-        static let secureField = "Поле пароля — скопировано"
-        static let secureBlockedApp = "Клавиши заблокированы: защищённый ввод в программе «{app}»"
-        static let secureBlockedOther = "Клавиши заблокированы: защищённый ввод в другой программе"
-        static let secureBlockedHint = "Закрой поле пароля или эту программу — клавиши вернутся сами"
-        static let learnRejectText = "Эта клавиша печатает текст — добавь ⌃, ⌥ или ⌘ или выбери другую"
-        static let learnRareTitle = "Назначить эту клавишу?"
-        static let learnRareText = "Эта клавиша перестанет печатать свой символ (ё/`). Пока Dictator запущен, она будет только включать диктовку."
-        static let learnRareOK = "Назначить"
-        static let learnCancel = "Отмена"
-        static let learnNeedAxTitle = "Нужен Универсальный доступ"
-        static let learnNeedAxText = "Без него Dictator не видит нажатия клавиш. Открой Системные настройки → Конфиденциальность и безопасность → Универсальный доступ и включи Dictator."
-        static let learnNeedInputTitle = "Нужен Мониторинг ввода"
-        static let learnNeedInputText = "Доступ выдан, но клавиатуру приложение всё равно не слышит. Включи Dictator в разделе «Мониторинг ввода», потом перезапусти Dictator."
-        static let learnNeedRestartTitle = "Нужен перезапуск"
-        static let learnNeedRestartText = "Доступ уже выдан, но Dictator запущен до этого и не подхватил его. Перезапусти приложение — кнопка ниже."
-        static let openAccessSettings = "Открыть Универсальный доступ"
-        static let openInputSettings = "Открыть Мониторинг ввода"
-        static let restartApp = "Перезапустить Dictator"
-        static let reportDoneTitle = "Отчёт готов"
-        static let reportDoneText = "Отправь этот файл разработчику. Он лежит на Рабочем столе и сейчас откроется в Finder. В нём только технические данные: без текста диктовки и без содержимого буфера обмена."
-        static let reportFailed = "Не удалось собрать отчёт"
-        static let menuAssignKey = "Назначить клавишу…"
-        static let learnPrompt = "Нажми клавишу для диктовки · Esc — отмена"
-        static let learnDone = "Клавиша назначена"
-        static let learnFailTitle = "Эта клавиша не перехватывается"
-        static let learnFailText = "Эту клавишу система оставляет себе. Выбери другую или сочетание, например ⌥+`. Если это F5/F6 на MacBook: включи «Использовать клавиши F1, F2 как стандартные» в настройках клавиатуры."
-        static let learnOpenSettings = "Открыть настройки клавиатуры"
-        static let onbKeyAssign = "Назначить клавишу…"
-        static let downloading = "Скачиваю модель…"
-        static let downloadFailed = "Не удалось скачать модель — язык не изменён"
-        static let menuUpdates = "Проверить обновления…"
-        static let menuAutoUpdate = "Обновляться автоматически"
-        static let updatesNotConfigured = "Сервер обновлений не настроен"
-        static let updatesNotConfiguredInfo = "Адрес сервера обновлений ещё не задан (apps/macos/update.conf)."
+        static var processing: String { Loc.pick(ru: "Разбираю…", en: "Processing…") }
+        static var success: String { Loc.pick(ru: "Вставлено", en: "Inserted") }
+        static var focusChanged: String { Loc.pick(ru: "Фокус сменился — скопировано", en: "Focus changed — copied") }
+        static var errMic: String { Loc.pick(ru: "Нет доступа к микрофону", en: "No microphone access") }
+        static var errAccess: String { Loc.pick(ru: "Нужен Универсальный доступ", en: "Accessibility access needed") }
+        static var errNoSpeech: String { Loc.pick(ru: "Речь не распознана", en: "No speech recognized") }
+        static var errGeneric: String { Loc.pick(ru: "Не вышло. Попробуй ещё раз", en: "Something went wrong. Try again") }
+        static var loading: String { Loc.pick(ru: "Готовлю модель…", en: "Preparing the model…") }
+        static var cancelled: String { Loc.pick(ru: "Отменено", en: "Cancelled") }
+        static var menuStart: String { Loc.pick(ru: "Начать диктовку", en: "Start dictation") }
+        static var menuStop: String { Loc.pick(ru: "Остановить и вставить", en: "Stop and insert") }
+        static var menuBusy: String { Loc.pick(ru: "Обработка…", en: "Processing…") }
+        static var menuLoading: String { Loc.pick(ru: "Готовлю модель…", en: "Preparing the model…") }
+        static var menuLanguage: String { Loc.pick(ru: "Язык", en: "Language") }
+        static var menuOtherLanguages: String { Loc.pick(ru: "Другие языки", en: "Other languages") }
+        static var menuRecents: String { Loc.pick(ru: "Последние", en: "Recent") }
+        static var menuEmpty: String { Loc.pick(ru: "История пуста", en: "History is empty") }
+        static var menuClear: String { Loc.pick(ru: "Очистить историю", en: "Clear history") }
+        static var menuCopied: String { Loc.pick(ru: "Скопировано", en: "Copied") }
+        static var menuSpace: String { Loc.pick(ru: "Пробел после текста", en: "Space after text") }
+        static var menuSounds: String { Loc.pick(ru: "Звуки", en: "Sounds") }
+        static var menuLogin: String { Loc.pick(ru: "Запускать при входе", en: "Open at login") }
+        static var menuPermissions: String { Loc.pick(ru: "Права доступа…", en: "Permissions…") }
+        static var menuReport: String { Loc.pick(ru: "Собрать отчёт…", en: "Collect a report…") }
+        static var menuShowLog: String { Loc.pick(ru: "Показать лог в Finder", en: "Show log in Finder") }
+        static var menuAbout: String { Loc.pick(ru: "О Dictator", en: "About Dictator") }
+        static var aboutBrand: String { Loc.pick(ru: "Dictator by it&.", en: "Dictator by it&.") }
+        static var menuQuit: String { Loc.pick(ru: "Выйти из Dictator", en: "Quit Dictator") }
+        static var regionEurope: String { Loc.pick(ru: "Европа", en: "Europe") }
+        static var regionAsia: String { Loc.pick(ru: "Азия", en: "Asia") }
+        static var regionMEA: String { Loc.pick(ru: "Ближний Восток и Африка", en: "Middle East & Africa") }
+        static var regionAmericas: String { Loc.pick(ru: "Америка и Океания", en: "Americas & Oceania") }
+        static var onbTitle: String { Loc.pick(ru: "Два разрешения — и можно диктовать", en: "Two permissions and you can dictate") }
+        static var onbSubtitle: String { Loc.pick(ru: "Dictator работает локально. Аудио и текст не покидают этот Mac.", en: "Dictator runs locally. Audio and text never leave this Mac.") }
+        static var onbMicTitle: String { Loc.pick(ru: "Микрофон", en: "Microphone") }
+        static var onbMicText: String { Loc.pick(ru: "Чтобы слышать твою речь.", en: "To hear your speech.") }
+        static var onbAxTitle: String { Loc.pick(ru: "Универсальный доступ", en: "Accessibility") }
+        static var onbAxText: String { Loc.pick(ru: "Чтобы ловить F6 и вставлять текст в активное поле.", en: "To catch the hotkey and insert text into the active field.") }
+        static var onbAllow: String { Loc.pick(ru: "Разрешить…", en: "Allow…") }
+        static var onbDone: String { Loc.pick(ru: "Готово", en: "Done") }
+        static var onbReadyTitle: String { Loc.pick(ru: "Всё готово", en: "All set") }
+        static var onbReadyText: String { Loc.pick(ru: "Нажми клавишу, которой будешь диктовать, затем говори и нажми её ещё раз.", en: "Press the key you want to dictate with, speak, then press it again.") }
+        static var onbStart: String { Loc.pick(ru: "Начать", en: "Start") }
+        static var onbLogin: String { Loc.pick(ru: "Открыть Dictator при входе", en: "Open Dictator at login") }
+        static var secureField: String { Loc.pick(ru: "Поле пароля — скопировано", en: "Password field — copied") }
+        static var secureBlockedApp: String { Loc.pick(ru: "Клавиши заблокированы: защищённый ввод в программе «{app}»", en: "Keys are blocked: secure input in “{app}”") }
+        static var secureBlockedOther: String { Loc.pick(ru: "Клавиши заблокированы: защищённый ввод в другой программе", en: "Keys are blocked: secure input in another app") }
+        static var secureBlockedHint: String { Loc.pick(ru: "Закрой поле пароля или эту программу — клавиши вернутся сами", en: "Close the password field or that app — the keys will come back on their own") }
+        static var learnRejectText: String { Loc.pick(ru: "Эта клавиша печатает текст — добавь ⌃, ⌥ или ⌘ или выбери другую", en: "This key types text — add ⌃, ⌥ or ⌘, or pick another one") }
+        static var learnRareTitle: String { Loc.pick(ru: "Назначить эту клавишу?", en: "Assign this key?") }
+        static var learnRareText: String { Loc.pick(ru: "Эта клавиша перестанет печатать свой символ (ё/`). Пока Dictator запущен, она будет только включать диктовку.", en: "This key will stop typing its character (ё/`). While Dictator is running, it will only toggle dictation.") }
+        static var learnRareOK: String { Loc.pick(ru: "Назначить", en: "Assign") }
+        static var learnCancel: String { Loc.pick(ru: "Отмена", en: "Cancel") }
+        static var learnNeedAxTitle: String { Loc.pick(ru: "Нужен Универсальный доступ", en: "Accessibility access needed") }
+        static var learnNeedAxText: String { Loc.pick(ru: "Без него Dictator не видит нажатия клавиш. Открой Системные настройки → Конфиденциальность и безопасность → Универсальный доступ и включи Dictator.", en: "Without it Dictator cannot see key presses. Open System Settings → Privacy & Security → Accessibility and turn Dictator on.") }
+        static var learnNeedInputTitle: String { Loc.pick(ru: "Нужен Мониторинг ввода", en: "Input Monitoring needed") }
+        static var learnNeedInputText: String { Loc.pick(ru: "Доступ выдан, но клавиатуру приложение всё равно не слышит. Включи Dictator в разделе «Мониторинг ввода», потом перезапусти Dictator.", en: "Access is granted, but the app still cannot hear the keyboard. Turn Dictator on in “Input Monitoring”, then restart Dictator.") }
+        static var learnNeedRestartTitle: String { Loc.pick(ru: "Нужен перезапуск", en: "Restart needed") }
+        static var learnNeedRestartText: String { Loc.pick(ru: "Доступ уже выдан, но Dictator запущен до этого и не подхватил его. Перезапусти приложение — кнопка ниже.", en: "Access is already granted, but Dictator was launched before that and has not picked it up. Restart the app with the button below.") }
+        static var openAccessSettings: String { Loc.pick(ru: "Открыть Универсальный доступ", en: "Open Accessibility") }
+        static var openInputSettings: String { Loc.pick(ru: "Открыть Мониторинг ввода", en: "Open Input Monitoring") }
+        static var restartApp: String { Loc.pick(ru: "Перезапустить Dictator", en: "Restart Dictator") }
+        static var reportDoneTitle: String { Loc.pick(ru: "Отчёт готов", en: "Report is ready") }
+        static var reportDoneText: String { Loc.pick(ru: "Отправь этот файл разработчику. Он лежит на Рабочем столе и сейчас откроется в Finder. В нём только технические данные: без текста диктовки и без содержимого буфера обмена.", en: "Send this file to the developer. It is on your Desktop and will open in Finder now. It contains technical data only: no dictated text and no clipboard contents.") }
+        static var reportFailed: String { Loc.pick(ru: "Не удалось собрать отчёт", en: "Could not collect the report") }
+        static var menuAssignKey: String { Loc.pick(ru: "Назначить клавишу…", en: "Assign key…") }
+        static var learnPrompt: String { Loc.pick(ru: "Нажми клавишу для диктовки · Esc — отмена", en: "Press the dictation key · Esc to cancel") }
+        static var learnDone: String { Loc.pick(ru: "Клавиша назначена", en: "Key assigned") }
+        static var learnFailTitle: String { Loc.pick(ru: "Эта клавиша не перехватывается", en: "This key cannot be intercepted") }
+        static var learnFailText: String { Loc.pick(ru: "Эту клавишу система оставляет себе. Выбери другую или сочетание, например ⌥+`. Если это F5/F6 на MacBook: включи «Использовать клавиши F1, F2 как стандартные» в настройках клавиатуры.", en: "The system keeps this key for itself. Pick another one or a combination such as ⌥+`. If this is F5/F6 on a MacBook: turn on “Use F1, F2, etc. keys as standard function keys” in Keyboard settings.") }
+        static var learnOpenSettings: String { Loc.pick(ru: "Открыть настройки клавиатуры", en: "Open Keyboard settings") }
+        static var onbKeyAssign: String { Loc.pick(ru: "Назначить клавишу…", en: "Assign key…") }
+        static var downloading: String { Loc.pick(ru: "Скачиваю модель…", en: "Downloading the model…") }
+        static var downloadFailed: String { Loc.pick(ru: "Не удалось скачать модель — язык не изменён", en: "Could not download the model — language unchanged") }
+        static var menuUpdates: String { Loc.pick(ru: "Проверить обновления…", en: "Check for updates…") }
+        static var menuAutoUpdate: String { Loc.pick(ru: "Обновляться автоматически", en: "Update automatically") }
+        static var updatesNotConfigured: String { Loc.pick(ru: "Сервер обновлений не настроен", en: "Update server is not configured") }
+        static var updatesNotConfiguredInfo: String { Loc.pick(ru: "Адрес сервера обновлений ещё не задан (apps/macos/update.conf).", en: "The update server address is not set yet (apps/macos/update.conf).") }
+        static var menuUILanguage: String { Loc.pick(ru: "Язык интерфейса", en: "Interface language") }
+        static var uiAuto: String { Loc.pick(ru: "Авто", en: "Auto") }
+        static var uiRu: String { Loc.pick(ru: "Русский", en: "Русский") }
+        static var uiEn: String { Loc.pick(ru: "English", en: "English") }
+        static var menuSound: String { Loc.pick(ru: "Звук", en: "Sound") }
+        static var soundDefault: String { Loc.pick(ru: "Стандартный", en: "Default") }
+        static var soundWalkie: String { Loc.pick(ru: "Рация", en: "Walkie-talkie") }
+        static var soundClick: String { Loc.pick(ru: "Щелчок", en: "Click") }
+        static var soundGlass: String { Loc.pick(ru: "Стекло", en: "Glass") }
+        static var soundOff: String { Loc.pick(ru: "Без звука", en: "Off") }
+        static var menuRestartForLang: String { Loc.pick(ru: "Язык интерфейса изменён", en: "Interface language changed") }
+        static var keyRightOpt: String { Loc.pick(ru: "правый ⌥", en: "right ⌥") }
+        static var keyRightCmd: String { Loc.pick(ru: "правый ⌘", en: "right ⌘") }
+        static var keyFmt: String { Loc.pick(ru: "клавиша {n}", en: "key {n}") }
+        static var keySystemFmt: String { Loc.pick(ru: "Системная клавиша №{n}", en: "System key #{n}") }
+        static var aboutBody: String { Loc.pick(ru: "Лицензия: GPL-3.0\nЛокальная диктовка: всё работает на этом Mac, без сети.\n\nБлагодарности:\n• tinyasr и модели TinyASR — Telegram (данные YODAS v3, CC BY 3.0)\n• Silero VAD — Silero Team (MIT)\n• Sparkle — Sparkle Project (MIT)\n\nИсходный код: https://github.com/itndot/dictator\nСайт команды: https://itndot.ru\nПодробнее — файл NOTICE в репозитории.", en: "License: GPL-3.0\nLocal dictation: everything runs on this Mac, no network.\n\nAcknowledgements:\n• tinyasr and TinyASR models — Telegram (YODAS v3 data, CC BY 3.0)\n• Silero VAD — Silero Team (MIT)\n• Sparkle — Sparkle Project (MIT)\n\nSource code: https://github.com/itndot/dictator\nTeam site: https://itndot.ru\nSee the NOTICE file in the repository for details.") }
     }
     enum Onboarding {
         static let width: Double = 560.0

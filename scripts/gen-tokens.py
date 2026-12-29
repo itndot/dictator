@@ -18,8 +18,18 @@ def emit(name, v, ind):
         out.append(f"{p}static let {name}: [Double] = {json.dumps(v)}")
     else:
         out.append(f"{p}static let {name}: Double = {float(v)}")
+def emit_strings(tr):
+    """strings: {"ru": {...}, "en": {...}} -> T.Strings.<key> выбирает язык интерфейса через Loc.pick."""
+    out.append("    enum Strings {")
+    for k in tr["ru"]:
+        out.append(f"        static var {k}: String {{ Loc.pick(ru: {json.dumps(tr['ru'][k], ensure_ascii=False)}, en: {json.dumps(tr['en'][k], ensure_ascii=False)}) }}")
+    out.append("    }")
 for k, v in d.items():
-    if not k.startswith("_"): emit(k, v, 1)
+    if k.startswith("_"): continue
+    if k == "strings":
+        assert set(v["ru"]) == set(v["en"]), "ru/en strings differ"
+        emit_strings(v)
+    else: emit(k, v, 1)
 out.append("}")
 dst = os.path.join(root, "apps/macos/Sources/Generated/Tokens.swift")
 os.makedirs(os.path.dirname(dst), exist_ok=True)

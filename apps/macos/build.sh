@@ -50,7 +50,7 @@ if [ ${#BINS[@]} -gt 1 ]; then lipo -create "${BINS[@]}" -o "$APP/Contents/MacOS
 rm -f build/Dictator-arm64 build/Dictator-x86_64
 
 # ресурсы: звуки, иконки, манифест моделей, модели ru/en/uk + VAD + tinypar + tinylid
-cp -R apps/macos/Resources/sounds "$APP/Contents/Resources/"
+cp -R apps/macos/Resources/sounds apps/macos/Resources/ru.lproj apps/macos/Resources/en.lproj "$APP/Contents/Resources/"
 cp apps/macos/Resources/TrayIdle.png apps/macos/Resources/TrayIdle@2x.png apps/macos/Resources/models-manifest.json "$APP/Contents/Resources/"
 [ -f apps/macos/Resources/AppIcon.icns ] && cp apps/macos/Resources/AppIcon.icns "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/models"
@@ -78,7 +78,9 @@ cat > "$APP/Contents/Info.plist" <<PL
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>Dictator записывает твою речь для локального распознавания.</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>ru</string></array>
+<key>NSMicrophoneUsageDescription</key><string>Dictator records your speech for local recognition. Audio never leaves this Mac.</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>SUFeedURL</key><string>$FEED_URL</string>
 <key>SUPublicEDKey</key><string>$PUBKEY</string>
