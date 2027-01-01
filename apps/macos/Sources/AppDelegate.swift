@@ -42,11 +42,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu(); menu.delegate = self; menu.autoenablesItems = false
         statusItem.menu = menu
-        if let b = statusItem.button {   // перетащить аудио/видео на значок в строке меню
-            let drop = FileDropView(frame: b.bounds); drop.autoresizingMask = [.width, .height]
-            drop.onDrop = { [weak self] u in self?.transcribeFile(u) }
-            b.addSubview(drop)
-        }
         ctl.onStateChange = { [weak self] in
             guard let self else { return }
             self.updateIcon()
@@ -85,6 +80,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 switch r { case .success: print("download OK"); case .failure(let e): print("download FAIL: \(e.msg)") }
                 fflush(stdout); NSApp.terminate(nil) })
             return
+        }
+        if env["DICTATOR_TEST_MENU"] != nil {   // дерево меню значка: то, что откроется по клику, без показа на экране
+            menuNeedsUpdate(statusItem.menu!)
+            func dump(_ m: NSMenu, _ d: Int) { for i in m.items { print(String(repeating: "  ", count: d) + (i.isSeparatorItem ? "---" : i.title + (i.isEnabled ? "" : " [off]") + (i.hasSubmenu ? " >" : ""))); if let s = i.submenu { dump(s, d + 1) } } }
+            print("button: \(statusItem.button != nil), subviews: \(statusItem.button?.subviews.count ?? -1), menu items: \(statusItem.menu?.items.count ?? -1)")
+            dump(statusItem.menu!, 0); fflush(stdout); NSApp.terminate(nil); return
         }
         if let f = env["DICTATOR_TEST_TRANSCRIBE"] {   // расшифровка файла без окна: результаты, время и память в stdout
             TranscribeSelfTest.run(path: f, outDir: env["DICTATOR_TEST_TRANSCRIBE_OUT"], cancelAt: env["DICTATOR_TEST_TRANSCRIBE_CANCEL_AT"].flatMap(Double.init), ctl: ctl)
@@ -154,12 +155,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if sheetOn, transcribeWindow.window.isVisible { p.beginSheetModal(for: transcribeWindow.window, completionHandler: done) } else { p.begin(completionHandler: done) }
     }
 
-    /// Единая точка входа: меню, перетаскивание на значок и в окно, открытие файла приложением (Finder, «Открыть в программе»).
+    /// Единая точка входа: меню, перетаскивание в окно, открытие файла приложением (Finder, «Открыть в программе»).
     func transcribeFile(_ url: URL) {
         let w = transcribeWindow
         if ctl.isTranscribing {
             w.show()
             ctl.overlay.show(.status(icon: "doc.text", color: T.Accent.warning, text: T.Strings.tfBusyAlready)); ctl.overlay.hide(after: T.Hold.errorMs / 1000)
+            return
+        }
+        if ctl.machine.state != DC_STATE_IDLE {   // идёт диктовка: очередь распознавания нужна ей
+            ctl.overlay.show(.status(icon: "doc.text", color: T.Accent.warning, text: T.Strings.tfBusyRecording)); ctl.overlay.hide(after: T.Hold.errorMs / 1000)
             return
         }
         installEditMenuIfNeeded()

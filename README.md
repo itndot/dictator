@@ -25,7 +25,7 @@ The built-in macOS dictation struggles with fast Russian speech mixed with Engli
 - Self-updating through [Sparkle](https://sparkle-project.org) and a "Collect report" button for bug reports (a zip with the log, no network).
 
 ## Transcribe a file
-Menu bar → **Transcribe file…** (or drop an audio/video file on the menu-bar icon, or open it with Dictator from Finder). Anything macOS can read works — wav, mp3, m4a, aac, flac, mp4, mov, m4v and more; for video the audio track is used. Everything happens on your Mac, nothing is uploaded, and hours-long recordings are fine: the audio is decoded and recognised in a stream, cut at pauses, so memory does not grow with the length of the file.
+Menu bar → **Transcribe file…** (or drop a file into its window, or open it with Dictator from Finder). Anything macOS can read works — wav, mp3, m4a, aac, flac, mp4, mov, m4v and more; for video the audio track is used. Everything happens on your Mac, nothing is uploaded, and hours-long recordings are fine: the audio is decoded and recognised in a stream, cut at pauses, so memory does not grow with the length of the file.
 
 A small window shows progress (with Cancel), then the text. Pick a format, **Copy** or **Save…**:
 - **Text** (`.txt`) — paragraphs split at long pauses;
