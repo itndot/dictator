@@ -81,6 +81,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 fflush(stdout); NSApp.terminate(nil) })
             return
         }
+        if env["DICTATOR_TEST_MENU"] != nil {   // дерево меню значка: то, что откроется по клику, без показа на экране
+            menuNeedsUpdate(statusItem.menu!)
+            func dump(_ m: NSMenu, _ d: Int) { for i in m.items { print(String(repeating: "  ", count: d) + (i.isSeparatorItem ? "---" : i.title + (i.isEnabled ? "" : " [off]") + (i.hasSubmenu ? " >" : ""))); if let s = i.submenu { dump(s, d + 1) } } }
+            print("button: \(statusItem.button != nil), subviews: \(statusItem.button?.subviews.count ?? -1), menu items: \(statusItem.menu?.items.count ?? -1)")
+            dump(statusItem.menu!, 0); fflush(stdout); NSApp.terminate(nil); return
+        }
+        if let f = env["DICTATOR_TEST_TRANSCRIBE"] {   // расшифровка файла без окна: результаты, время и память в stdout
+            TranscribeSelfTest.run(path: f, outDir: env["DICTATOR_TEST_TRANSCRIBE_OUT"], cancelAt: env["DICTATOR_TEST_TRANSCRIBE_CANCEL_AT"].flatMap(Double.init), ctl: ctl)
+            return
+        }
+        if let f = env["DICTATOR_TEST_TRANSCRIBE_WINDOW"], let d = env["DICTATOR_TEST_SNAPSHOT_DIR"] {   // окно расшифровки без показа на экране: PNG-снимки
+            installEditMenuIfNeeded()
+            TranscribeSelfTest.snapshots(path: f, dir: d, ctl: ctl) { _ in }
+            return
+        }
         if env["DICTATOR_NO_HOTKEY"] != nil { return }
         if !onboarding.axOK || !onboarding.micOK { onboarding.show() }
         if let c = pendingDictationLang { ctl.preloadModel(); ctl.selectLanguage(c) } else { ctl.preloadModel() }
@@ -111,6 +126,69 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if onboarding.axOK && !hotkey.isActive {
             if !hotkey.start() { onboarding.needInputMonitoring = true; onboarding.show() }
         }
+    }
+
+    // MARK: расшифровка файла
+    lazy var transcribeWindow: TranscribeWindow = {
+        let w = TranscribeWindow(ctl: ctl)
+        w.onChooseFile = { [weak self] in self?.chooseFileToTranscribe(sheetOn: true) }
+        w.onDropFile = { [weak self] u in self?.transcribeFile(u) }
+        return w
+    }()
+
+    /// Пункт меню: показывает окно (пустое, с зоной перетаскивания) и сразу предлагает выбрать файл.
+    @objc func openTranscribeWindow() {
+        installEditMenuIfNeeded()
+        let w = transcribeWindow
+        if w.mode == .empty || w.mode == .failed { w.showEmpty() }
+        w.show()
+        if w.mode == .empty { chooseFileToTranscribe(sheetOn: true) }
+    }
+
+    func chooseFileToTranscribe(sheetOn: Bool = false) {
+        NSApp.activate(ignoringOtherApps: true)
+        let p = NSOpenPanel()
+        p.message = T.Strings.tfPanelMessage
+        p.allowsMultipleSelection = false; p.canChooseDirectories = false; p.canChooseFiles = true
+        p.allowedContentTypes = [.audio, .movie, .audiovisualContent]
+        let done: (NSApplication.ModalResponse) -> Void = { [weak self] r in if r == .OK, let u = p.url { self?.transcribeFile(u) } }
+        if sheetOn, transcribeWindow.window.isVisible { p.beginSheetModal(for: transcribeWindow.window, completionHandler: done) } else { p.begin(completionHandler: done) }
+    }
+
+    /// Единая точка входа: меню, перетаскивание в окно, открытие файла приложением (Finder, «Открыть в программе»).
+    func transcribeFile(_ url: URL) {
+        let w = transcribeWindow
+        if ctl.isTranscribing {
+            w.show()
+            ctl.overlay.show(.status(icon: "doc.text", color: T.Accent.warning, text: T.Strings.tfBusyAlready)); ctl.overlay.hide(after: T.Hold.errorMs / 1000)
+            return
+        }
+        if ctl.machine.state != DC_STATE_IDLE {   // идёт диктовка: очередь распознавания нужна ей
+            ctl.overlay.show(.status(icon: "doc.text", color: T.Accent.warning, text: T.Strings.tfBusyRecording)); ctl.overlay.hide(after: T.Hold.errorMs / 1000)
+            return
+        }
+        installEditMenuIfNeeded()
+        guard w.confirmReplace() else { return }
+        w.begin(url: url)
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let u = urls.first(where: { $0.isFileURL }) else { return }
+        if urls.count > 1 { AppLog.i("open: \(urls.count) files given, transcribing the first one only") }
+        transcribeFile(u)
+    }
+
+    /// У приложения без Dock-значка нет строки меню, но сочетания ⌘C / ⌘A в окне результата работают только через главное меню.
+    private func installEditMenuIfNeeded() {
+        guard NSApp.mainMenu == nil else { return }
+        let main = NSMenu(), appItem = NSMenuItem(), editItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
+        main.addItem(appItem); main.addItem(editItem)
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        let app = NSMenu(); app.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"); appItem.submenu = app
+        NSApp.mainMenu = main
     }
 
     // MARK: иконка: покой — template (фуражка-«диктатор»); запись — она же + красная точка; обработка — «…»
@@ -171,27 +249,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let first: NSMenuItem
         if let l = ctl.loadingText { first = NSMenuItem(title: l, action: nil, keyEquivalent: ""); first.isEnabled = false }
         else if st == DC_STATE_FINALIZING || st == DC_STATE_INSERTING { first = NSMenuItem(title: T.Strings.menuBusy, action: nil, keyEquivalent: ""); first.isEnabled = false }
+        else if ctl.isTranscribing && st == DC_STATE_IDLE { first = NSMenuItem(title: T.Strings.tfBusyDictation, action: nil, keyEquivalent: ""); first.isEnabled = false }
         else {
             first = NSMenuItem(title: st == DC_STATE_RECORDING ? T.Strings.menuStop : T.Strings.menuStart, action: #selector(toggleFromMenu), keyEquivalent: Settings.hotkeyCode == 97 && Settings.hotkeyMods == 0 && Settings.auxKeyCode < 0 ? String(UnicodeScalar(NSF6FunctionKey)!) : "")
             first.keyEquivalentModifierMask = []; first.target = self
         }
         menu.addItem(first)
+        let tf = menu.addItem(withTitle: T.Strings.menuTranscribe, action: #selector(openTranscribeWindow), keyEquivalent: ""); tf.target = self
         menu.addItem(.separator())
-        menu.addItem(languageMenu())
         menu.addItem(recentsMenu())
+        menu.addItem(settingsMenu())
         menu.addItem(.separator())
-        menu.addItem(check(T.Strings.menuSpace, Settings.trailingSpace, #selector(toggleSpace)))
-        menu.addItem(punctMenu())
-        menu.addItem(soundMenu())
-        menu.addItem(uiLanguageMenu())
-        menu.addItem(check(T.Strings.menuLogin, SMAppService.mainApp.status == .enabled, #selector(toggleLogin)))
-        let au = check(T.Strings.menuAutoUpdate, updater.automatic, #selector(toggleAutoUpdate)); au.isEnabled = updater.configured; menu.addItem(au)
-        menu.addItem(.separator())
-        for (t, s) in [(T.Strings.menuAssignKey, #selector(assignKey)), (T.Strings.menuUpdates, #selector(checkUpdates)), (T.Strings.menuPermissions, #selector(showPerms)), (T.Strings.menuReport, #selector(makeReport)), (T.Strings.menuShowLog, #selector(showLog)), (T.Strings.menuAbout, #selector(about))] {
+        for (t, s) in [(T.Strings.menuUpdates, #selector(checkUpdates)), (T.Strings.menuAbout, #selector(about))] {
             let i = menu.addItem(withTitle: t, action: s, keyEquivalent: ""); i.target = self
         }
         menu.addItem(.separator())
         let q = menu.addItem(withTitle: T.Strings.menuQuit, action: #selector(quit), keyEquivalent: "q"); q.target = self
+    }
+
+    /// Всё настраиваемое — в одном подменю, чтобы верхний уровень оставался коротким. Ключи defaults прежние.
+    func settingsMenu() -> NSMenuItem {
+        let item = NSMenuItem(title: T.Strings.menuSettings, action: nil, keyEquivalent: "")
+        let m = NSMenu(); m.autoenablesItems = false
+        m.addItem(languageMenu())
+        m.addItem(punctMenu())
+        m.addItem(soundMenu())
+        m.addItem(uiLanguageMenu())
+        m.addItem(.separator())
+        m.addItem(check(T.Strings.menuSpace, Settings.trailingSpace, #selector(toggleSpace)))
+        m.addItem(check(T.Strings.menuLogin, SMAppService.mainApp.status == .enabled, #selector(toggleLogin)))
+        let au = check(T.Strings.menuAutoUpdate, updater.automatic, #selector(toggleAutoUpdate)); au.isEnabled = updater.configured; m.addItem(au)
+        m.addItem(.separator())
+        for (t, s) in [(T.Strings.menuAssignKey, #selector(assignKey)), (T.Strings.menuPermissions, #selector(showPerms)), (T.Strings.menuReport, #selector(makeReport)), (T.Strings.menuShowLog, #selector(showLog))] {
+            let i = m.addItem(withTitle: t, action: s, keyEquivalent: ""); i.target = self
+        }
+        item.submenu = m
+        return item
     }
 
     func check(_ title: String, _ on: Bool, _ sel: Selector) -> NSMenuItem {

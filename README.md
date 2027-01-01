@@ -24,6 +24,17 @@ The built-in macOS dictation struggles with fast Russian speech mixed with Engli
 - Your clipboard is saved before pasting and restored afterwards; password fields are never pasted into (the text is copied instead).
 - Self-updating through [Sparkle](https://sparkle-project.org) and a "Collect report" button for bug reports (a zip with the log, no network).
 
+## Transcribe a file
+Menu bar → **Transcribe file…** (or drop a file into its window, or open it with Dictator from Finder). Anything macOS can read works — wav, mp3, m4a, aac, flac, mp4, mov, m4v and more; for video the audio track is used. Everything happens on your Mac, nothing is uploaded, and hours-long recordings are fine: the audio is decoded and recognised in a stream, cut at pauses, so memory does not grow with the length of the file.
+
+A small window shows progress (with Cancel), then the text. Pick a format, **Copy** or **Save…**:
+- **Text** (`.txt`) — paragraphs split at long pauses;
+- **Markdown** (`.md`) — file name, duration and date as a header, then paragraphs; optionally a `[mm:ss]` timestamp before each paragraph;
+- **SRT** and **WebVTT** subtitles — one cue per phrase, at most two lines of about 42 characters;
+- **JSON** — `{file, duration_sec, language, segments: [{start, end, text}]}`.
+
+The language is the one currently selected for dictation (the model is downloaded if needed via the language menu), and the punctuation menu applies to the result too. While a file is being transcribed, the dictation hotkey politely refuses (one model, one queue); it works again when the transcription ends or is cancelled. On the author's M1 Max a 23-minute recording took about 22 seconds.
+
 ## Numbers (with caveats)
 Measured by the author on an M1 Max with 8 threads, the bundled Russian/English model:
 - ≈ 0.2 s to recognise 10 s of speech, ≈ 0.9 s for 60 s.
@@ -33,7 +44,7 @@ Measured by the author on an M1 Max with 8 threads, the bundled Russian/English 
 Your results will differ on other hardware. Intel Macs were not measured.
 
 ## Privacy
-Audio is processed in memory and never written to disk. The log never contains recognised text, clipboard contents or letter/digit key codes. The network is used only for (1) the once-a-day update check and (2) downloading a model for a language you select, from a pinned tinyasr commit, size- and hash-verified.
+Audio is processed in memory and never written to disk (a file you transcribe is only read, and a result is written only where you choose to save it). The log never contains recognised text, clipboard contents or letter/digit key codes. The network is used only for (1) the once-a-day update check and (2) downloading a model for a language you select, from a pinned tinyasr commit, size- and hash-verified.
 
 ## Platforms
 
@@ -63,7 +74,7 @@ Plain letters, digits, Space, Return, Tab and Delete are rejected on purpose. �
 
 ## Honest limitations
 - macOS 15 or newer. Apple Silicon is what it is built and tested on; a universal (Intel) build is produced but has not been tested on Intel hardware.
-- Recognition happens once, after you stop (no live preview). Recordings are limited to 15 minutes.
+- Dictation recognises once, after you stop (no live preview), and a dictation is limited to 15 minutes. The limit applies to live dictation only: **Transcribe file…** handles recordings of any length.
 - The models are good, not perfect: IT jargon and proper names can be mangled.
 - Needs Accessibility to catch the hotkey and paste. Pasting is a simulated ⌘V.
 - Windows and Linux ports are in beta (see Platforms above).

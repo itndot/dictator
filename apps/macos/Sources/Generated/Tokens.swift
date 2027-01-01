@@ -187,6 +187,49 @@ enum T {
         static var punctQE: String { Loc.pick(ru: "Вопросительный и восклицательный", en: "Question and exclamation marks") }
         static var punctDash: String { Loc.pick(ru: "Тире и двоеточия", en: "Dashes and colons") }
         static var punctCapital: String { Loc.pick(ru: "Заглавная буква в начале", en: "Capital letter at the start") }
+        static var menuTranscribe: String { Loc.pick(ru: "Расшифровать файл…", en: "Transcribe file…") }
+        static var tfTitle: String { Loc.pick(ru: "Расшифровка файла", en: "Transcribe file") }
+        static var tfPanelMessage: String { Loc.pick(ru: "Выбери аудио или видео для расшифровки", en: "Choose an audio or video file to transcribe") }
+        static var tfLanguage: String { Loc.pick(ru: "Язык", en: "Language") }
+        static var tfReading: String { Loc.pick(ru: "Читаю файл…", en: "Reading the file…") }
+        static var tfLoadingModel: String { Loc.pick(ru: "Готовлю модель…", en: "Getting the model ready…") }
+        static var tfProgress: String { Loc.pick(ru: "Расшифровываю…", en: "Transcribing…") }
+        static var tfCancel: String { Loc.pick(ru: "Отмена", en: "Cancel") }
+        static var tfCancelled: String { Loc.pick(ru: "Расшифровка отменена", en: "Transcription cancelled") }
+        static var tfDone: String { Loc.pick(ru: "Готово", en: "Done") }
+        static var tfEmpty: String { Loc.pick(ru: "В файле не нашлось речи", en: "No speech found in the file") }
+        static var tfFormat: String { Loc.pick(ru: "Формат:", en: "Format:") }
+        static var tfFmtTxt: String { Loc.pick(ru: "Текст (.txt)", en: "Plain text (.txt)") }
+        static var tfFmtMd: String { Loc.pick(ru: "Markdown (.md)", en: "Markdown (.md)") }
+        static var tfFmtSrt: String { Loc.pick(ru: "Субтитры SRT (.srt)", en: "SRT subtitles (.srt)") }
+        static var tfFmtVtt: String { Loc.pick(ru: "Субтитры WebVTT (.vtt)", en: "WebVTT subtitles (.vtt)") }
+        static var tfFmtJson: String { Loc.pick(ru: "JSON (.json)", en: "JSON (.json)") }
+        static var tfTimestamps: String { Loc.pick(ru: "С таймкодами", en: "With timestamps") }
+        static var tfCopy: String { Loc.pick(ru: "Скопировать", en: "Copy") }
+        static var tfCopied: String { Loc.pick(ru: "Скопировано", en: "Copied") }
+        static var tfSave: String { Loc.pick(ru: "Сохранить…", en: "Save…") }
+        static var tfErrNoAudio: String { Loc.pick(ru: "В файле нет звуковой дорожки", en: "The file has no audio track") }
+        static var tfErrUnreadable: String { Loc.pick(ru: "Не удалось прочитать файл: формат не поддерживается или файл повреждён", en: "Couldn't read the file: the format isn't supported or the file is damaged") }
+        static var tfErrNoModel: String { Loc.pick(ru: "Нет модели для выбранного языка. Выбери язык в меню Dictator — модель докачается", en: "No model for the selected language. Pick the language in the Dictator menu and it will download") }
+        static var tfErrFailed: String { Loc.pick(ru: "Не удалось расшифровать файл", en: "Couldn't transcribe the file") }
+        static var tfErrSave: String { Loc.pick(ru: "Не удалось сохранить файл", en: "Couldn't save the file") }
+        static var tfBusyDictation: String { Loc.pick(ru: "Идёт расшифровка файла — диктовка пока недоступна", en: "Transcribing a file — dictation is unavailable for now") }
+        static var tfBusyAlready: String { Loc.pick(ru: "Уже идёт расшифровка другого файла", en: "Another file is already being transcribed") }
+        static var tfBusyRecording: String { Loc.pick(ru: "Сначала закончи диктовку — потом расшифровка файла", en: "Finish dictation first, then transcribe the file") }
+        static var menuSettings: String { Loc.pick(ru: "Настройки", en: "Settings") }
+        static var tfDropTitle: String { Loc.pick(ru: "Перетащите аудио или видео", en: "Drop an audio or video file") }
+        static var tfDropHint: String { Loc.pick(ru: "wav, mp3, m4a, flac, mp4, mov и другие. Всё остаётся на этом Маке", en: "wav, mp3, m4a, flac, mp4, mov and more. Everything stays on this Mac") }
+        static var tfChoose: String { Loc.pick(ru: "Выбрать файл…", en: "Choose file…") }
+        static var tfRemaining: String { Loc.pick(ru: "осталось", en: "left") }
+        static var tfNewTitle: String { Loc.pick(ru: "Начать новую расшифровку?", en: "Start a new transcription?") }
+        static var tfNewBody: String { Loc.pick(ru: "Текущий результат не сохранён и пропадёт.", en: "The current result is not saved and will be lost.") }
+        static var tfNewGo: String { Loc.pick(ru: "Начать новую", en: "Start new") }
+        static var tfSegTxt: String { Loc.pick(ru: "Текст", en: "Text") }
+        static var tfSegMd: String { Loc.pick(ru: "Markdown", en: "Markdown") }
+        static var tfSegSrt: String { Loc.pick(ru: "SRT", en: "SRT") }
+        static var tfSegVtt: String { Loc.pick(ru: "VTT", en: "VTT") }
+        static var tfSegJson: String { Loc.pick(ru: "JSON", en: "JSON") }
+        static var tfDropHere: String { Loc.pick(ru: "Отпустите, чтобы расшифровать", en: "Release to transcribe") }
     }
     enum Onboarding {
         static let width: Double = 560.0

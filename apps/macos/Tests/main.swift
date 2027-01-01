@@ -135,5 +135,13 @@ Loc.current = .ru
 check(T.Strings.menuQuit == "Выйти из Dictator", "loc: русские строки")
 check(Settings.soundSet == "default" || Settings.soundSet == "off" || ["walkie", "click", "glass"].contains(Settings.soundSet), "sounds: набор определён")
 
+// ---- Расшифровка файла ----
+check(clock(0) == "0:00" && clock(59.4) == "0:59" && clock(187) == "3:07" && clock(3599.6) == "1:00:00" && clock(3723) == "1:02:03" && clock(-5) == "0:00", "clock: m:ss и h:mm:ss")
+Loc.current = .ru
+check(T.Strings.menuTranscribe == "Расшифровать файл…" && T.Strings.tfErrNoAudio.contains("звуковой дорожки"), "loc: расшифровка, русский")
+Loc.current = .en
+check(T.Strings.menuTranscribe == "Transcribe file…" && T.Strings.tfFmtSrt.contains("SRT") && T.Strings.tfFmtJson == "JSON (.json)", "loc: расшифровка, английский")
+Loc.current = .ru
+
 print(failures == 0 ? "ALL TESTS PASSED" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
