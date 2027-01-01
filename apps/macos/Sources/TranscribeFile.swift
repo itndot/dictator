@@ -1,3 +1,4 @@
+import CDictatorCore
 import AppKit
 import Synchronization
 import UniformTypeIdentifiers
@@ -151,6 +152,9 @@ enum TranscribeSelfTest {
             fflush(stdout); NSApp.terminate(nil)
         }
         ctl.startFileJob(job)
+        if ProcessInfo.processInfo.environment["DICTATOR_TEST_HOTKEY_DURING"] != nil {   // клавиша диктовки во время расшифровки должна отказать
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { ctl.send(DC_EV_HOTKEY); print("hotkey during job: machine idle = \(ctl.state == DC_STATE_IDLE)"); fflush(stdout) }
+        }
     }
     static func peakRSSMB() -> Int {
         var u = rusage(); getrusage(RUSAGE_SELF, &u)

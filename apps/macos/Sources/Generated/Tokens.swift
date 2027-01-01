@@ -215,6 +215,7 @@ enum T {
         static var tfErrSave: String { Loc.pick(ru: "Не удалось сохранить файл", en: "Couldn't save the file") }
         static var tfBusyDictation: String { Loc.pick(ru: "Идёт расшифровка файла — диктовка пока недоступна", en: "Transcribing a file — dictation is unavailable for now") }
         static var tfBusyAlready: String { Loc.pick(ru: "Уже идёт расшифровка другого файла", en: "Another file is already being transcribed") }
+        static var tfBusyRecording: String { Loc.pick(ru: "Сначала закончи диктовку — потом расшифровка файла", en: "Finish dictation first, then transcribe the file") }
         static var menuSettings: String { Loc.pick(ru: "Настройки", en: "Settings") }
         static var tfDropTitle: String { Loc.pick(ru: "Перетащите аудио или видео", en: "Drop an audio or video file") }
         static var tfDropHint: String { Loc.pick(ru: "wav, mp3, m4a, flac, mp4, mov и другие. Всё остаётся на этом Маке", en: "wav, mp3, m4a, flac, mp4, mov and more. Everything stays on this Mac") }
