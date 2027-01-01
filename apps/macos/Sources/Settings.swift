@@ -14,6 +14,9 @@ enum Settings {
     static var sounds: Bool { soundSet != "off" }
     /// Знаки препинания: маска PunctBit (63 — как распознано; у существующих пользователей поведение не меняется).
     static var punctBits: Int { get { (d.object(forKey: "punctBits") as? Int ?? punctAll) & punctAll } set { d.set(newValue & punctAll, forKey: "punctBits") } }
+    /// Расшифровка файла: последний выбранный формат (TranscriptFormat.rawValue) и «с таймкодами» для markdown.
+    static var fileFormat: Int { get { d.object(forKey: "fileFormat") as? Int ?? 0 } set { d.set(newValue, forKey: "fileFormat") } }
+    static var fileTimestamps: Bool { get { d.object(forKey: "fileTimestamps") as? Bool ?? false } set { d.set(newValue, forKey: "fileTimestamps") } }
     static var hasPriorUse: Bool { ["hotkeyCode", "hotkeyMods", "auxKeyCode", "sounds", "trailingSpace", "loginConfigured"].contains { d.object(forKey: $0) != nil } }
     /// Основная клавиша: обычный keycode (97 = F6) + модификаторы (маска ⌃⌥⇧⌘), либо aux-код системной клавиши (NX_SYSDEFINED).
     static var hotkeyCode: Int { get { d.object(forKey: "hotkeyCode") as? Int ?? 97 } set { d.set(newValue, forKey: "hotkeyCode") } }

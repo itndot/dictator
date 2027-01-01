@@ -14,6 +14,7 @@ enum CoreRegistry {
 
 final class CoreEngine {
     private let p: OpaquePointer
+    fileprivate var raw: OpaquePointer { p }
     init(modelsDir: String) {
         p = dc_engine_new(modelsDir)
         var v: Int32 = 0; var sz = MemoryLayout<Int32>.size
@@ -34,6 +35,64 @@ final class CoreEngine {
         var err = [CChar](repeating: 0, count: 512)
         let r = pcm.withUnsafeBufferPointer { dc_engine_transcribe(p, lang, $0.baseAddress, $0.count, &err, err.count) }
         return (r.map { String(cString: $0) }, String(cString: err))
+    }
+}
+
+/// Контекст расшифровки файла для C-колбэков ядра. Все вызовы идут на том потоке, где вызван `transcribeStream`.
+final class StreamContext {
+    let read: (UnsafeMutablePointer<Float>, Int) throws -> Int
+    let progress: (Double) -> Bool
+    var readError: Error?
+    init(read: @escaping (UnsafeMutablePointer<Float>, Int) throws -> Int, progress: @escaping (Double) -> Bool) { self.read = read; self.progress = progress }
+}
+
+/// Результат расшифровки файла: сегменты со временем живут в ядре, форматирует тоже ядро (txt, markdown, srt, vtt, json).
+final class CoreTranscript {
+    private let p: OpaquePointer
+    fileprivate init(_ p: OpaquePointer) { self.p = p }
+    deinit { dc_transcript_free(p) }
+    var count: Int { dc_transcript_count(p) }
+    var duration: Double { dc_transcript_duration(p) }
+    var language: String { String(cString: dc_transcript_language(p)) }
+    func setPunct(bits: Int, lang: String) { dc_transcript_set_punct(p, UInt32(bits), lang) }
+    func segment(_ i: Int) -> (start: Double, end: Double, text: String)? {
+        var a = 0.0, b = 0.0
+        guard let t = dc_transcript_segment(p, i, &a, &b) else { return nil }
+        return (a, b, String(cString: t))
+    }
+    /// fmt: 0 txt, 1 markdown, 2 srt, 3 vtt, 4 json (см. TranscriptFormat).
+    func format(_ fmt: TranscriptFormat, file: String, date: String, timestamps: Bool, ru: Bool) -> String {
+        dc_transcript_format(p, Int32(fmt.rawValue), file, date, timestamps ? 1 : 0, ru ? 1 : 0).map { String(cString: $0) } ?? ""
+    }
+}
+
+/// Номера совпадают с core/src/transcript.rs (Format::from_index).
+enum TranscriptFormat: Int, CaseIterable {
+    case txt = 0, markdown, srt, vtt, json
+    var fileExtension: String { ["txt", "md", "srt", "vtt", "json"][rawValue] }
+}
+
+enum StreamOutcome { case done(CoreTranscript), cancelled, failed(String) }
+
+extension CoreEngine {
+    /// Расшифровывает поток звука целиком (минуты и часы). Блокирует вызывающий поток — только с фоновой очереди ASR.
+    func transcribeStream(lang: String, _ ctx: StreamContext) -> StreamOutcome {
+        var err = [CChar](repeating: 0, count: 512)
+        var out: OpaquePointer?
+        let rd: DcReadFn = { user, buf, cap in
+            let c = Unmanaged<StreamContext>.fromOpaque(user!).takeUnretainedValue()
+            do { return Int64(try c.read(buf!, cap)) } catch { c.readError = error; return -1 }
+        }
+        let pr: DcProgressFn = { user, pos in
+            let c = Unmanaged<StreamContext>.fromOpaque(user!).takeUnretainedValue()
+            return c.progress(pos) ? 0 : 1
+        }
+        let rc = dc_transcribe_stream(raw, lang, rd, pr, Unmanaged.passUnretained(ctx).toOpaque(), &out, &err, err.count)
+        switch rc {
+        case 0: return out.map { .done(CoreTranscript($0)) } ?? .failed("no result")
+        case 1: return .cancelled
+        default: return .failed(ctx.readError.map { "\($0)" } ?? String(cString: err))
+        }
     }
 }
 

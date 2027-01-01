@@ -10,6 +10,8 @@ final class Controller {
     let engine = CoreEngine(modelsDir: Settings.modelsDir.path)
     let asrQueue = DispatchQueue(label: "asr", qos: .userInitiated)
     var target: InsertTarget?
+    /// Идущая расшифровка файла (одна за раз). Пока она есть, диктовка по клавише отказывает (модель одна, очередь общая).
+    var fileJob: FileJob?
     var onStateChange: (() -> Void)?
     var onNeedPermissions: (() -> Void)?
     private var unloadTimer: DispatchSourceTimer?
@@ -90,6 +92,11 @@ final class Controller {
 
     // MARK: события → команды
     func send(_ ev: Int32, arg: Int32 = 0, text: String? = nil) {
+        if ev == DC_EV_HOTKEY, fileJob != nil, machine.state == DC_STATE_IDLE {
+            AppLog.i("hotkey ignored: a file is being transcribed")
+            overlay.show(.status(icon: "doc.text", color: T.Accent.warning, text: T.Strings.tfBusyDictation)); overlay.hide(after: T.Hold.errorMs / 1000)
+            return
+        }
         let cmds = machine.handle(ev, arg: arg, text: text)
         for c in cmds { exec(c) }
         onStateChange?()

@@ -42,7 +42,7 @@ for A in $ARCHS; do
   OUTB="build/Dictator-$A"
   swiftc -O -swift-version 5 -target $A-apple-macos15.0 -I core/include -F vendor/sparkle \
     apps/macos/Sources/*.swift apps/macos/Sources/Generated/*.swift core/target/$T/release/libdictator_core.a \
-    -framework AppKit -framework AVFoundation -framework ServiceManagement -framework ApplicationServices -framework Sparkle \
+    -framework AppKit -framework AVFoundation -framework CoreMedia -framework UniformTypeIdentifiers -framework ServiceManagement -framework ApplicationServices -framework Sparkle \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$OUTB"
   BINS+=("$OUTB")
 done
@@ -82,6 +82,12 @@ cat > "$APP/Contents/Info.plist" <<PL
 <key>CFBundleLocalizations</key><array><string>en</string><string>ru</string></array>
 <key>NSMicrophoneUsageDescription</key><string>Dictator records your speech for local recognition. Audio never leaves this Mac.</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>CFBundleDocumentTypes</key><array><dict>
+<key>CFBundleTypeName</key><string>Audio and video</string>
+<key>CFBundleTypeRole</key><string>Viewer</string>
+<key>LSHandlerRank</key><string>Alternate</string>
+<key>LSItemContentTypes</key><array><string>public.audio</string><string>public.movie</string><string>public.audiovisual-content</string></array>
+</dict></array>
 <key>SUFeedURL</key><string>$FEED_URL</string>
 <key>SUPublicEDKey</key><string>$PUBKEY</string>
 <key>SUEnableAutomaticChecks</key><true/>
