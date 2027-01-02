@@ -2,6 +2,7 @@
 //! распознаёт кусок за куском и отдаёт сегменты со временем. Оперативная память не зависит от длины файла:
 //! tinyasr держит только скользящее окно за текущим куском.
 use crate::engine::{join, Engine, PAD_HEAD, PAD_TAIL};
+use crate::pause::PauseGate;
 use crate::registry;
 use crate::transcript::Segment;
 use tinyasr::{Transcription, Word};
@@ -88,7 +89,24 @@ pub fn transcribe_stream(
     read: &mut dyn FnMut(&mut [f32]) -> Result<usize, String>,
     progress: &mut dyn FnMut(f64) -> bool,
 ) -> Result<Option<Transcribed>, String> {
+    transcribe_stream_gated(e, lang, read, progress, None)
+}
+
+/// То же, но с паузой: между шагами (чтение порции звука, выдача очередного куска tinyasr) поток проходит `gate.checkpoint()`
+/// и, пока хозяин просит паузу, спит. Начатый вызов tinyasr не прерывается и не отбрасывается — пауза наступает на его границе,
+/// поэтому результат побайтно тот же, что без пауз. Отмена через `gate.cancel()` будит спящий поток и даёт `Ok(None)`.
+pub fn transcribe_stream_gated(
+    e: &mut Engine,
+    lang: &str,
+    read: &mut dyn FnMut(&mut [f32]) -> Result<usize, String>,
+    progress: &mut dyn FnMut(f64) -> bool,
+    gate: Option<&PauseGate>,
+) -> Result<Option<Transcribed>, String> {
+    let ok = || gate.is_none_or(|g| g.checkpoint());
     let entry = registry::find(lang).ok_or_else(|| format!("язык {lang} неизвестен"))?;
+    if !ok() {
+        return Ok(None);
+    }
     e.load(lang)?;
     let m = e.models().ok_or("модель не загружена")?;
     let mut t = Transcription::new(m, entry.code, 4)?;
@@ -102,6 +120,9 @@ pub fn transcribe_stream(
         return Ok(None);
     }
     loop {
+        if !ok() {
+            return Ok(None);
+        }
         let n = read(&mut buf)?;
         if n == 0 {
             break;
@@ -110,7 +131,11 @@ pub fn transcribe_stream(
         total += n;
         t.push(&buf[..n]);
         let limit = total as f64 / 16000.0;
-        while let Some(w) = t.next() {
+        loop {
+            if !ok() {
+                return Ok(None);
+            }
+            let Some(w) = t.next() else { break };
             segs.extend(words_to_segments(&w, offset, limit, &mut floor));
             if !progress((t.position() as f64 - offset).clamp(0.0, limit)) {
                 return Ok(None);
@@ -123,7 +148,11 @@ pub fn transcribe_stream(
     t.push(&vec![0.0f32; PAD_TAIL]);
     t.finish();
     let limit = total as f64 / 16000.0;
-    while let Some(w) = t.next() {
+    loop {
+        if !ok() {
+            return Ok(None);
+        }
+        let Some(w) = t.next() else { break };
         segs.extend(words_to_segments(&w, offset, limit, &mut floor));
         if !progress((t.position() as f64 - offset).clamp(0.0, limit)) {
             return Ok(None);

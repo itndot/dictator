@@ -5,6 +5,7 @@ pub mod ffi;
 pub mod langid;
 pub mod longform;
 pub mod machine;
+pub mod pause;
 pub mod punct;
 pub mod registry;
 pub mod transcript;
