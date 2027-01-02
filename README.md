@@ -51,11 +51,11 @@ Audio is processed in memory and never written to disk (a file you transcribe is
 | Platform | Status | Download |
 |---|---|---|
 | macOS 15+ (Apple Silicon) | stable | [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg) · `brew install --cask itndot/tap/dictator` |
-| Windows 10/11 x64 | **beta** | [Setup](<https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-windows-x64-setup.exe>) · [zip](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-windows-x64.zip) |
-| Linux, X11 | **beta** | x86_64: [AppImage](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-x86_64.AppImage) · [.deb](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-x86_64.deb); arm64: [AppImage](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-aarch64.AppImage) · [.deb](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-aarch64.deb) |
+| Windows 10/11 x64 | **beta** | [Setup](<https://github.com/itndot/dictator/releases/download/desktop-v0.5.1-beta.24/Dictator-0.5.1-beta.24-windows-x64-setup.exe>) · [zip](https://github.com/itndot/dictator/releases/download/desktop-v0.5.1-beta.24/Dictator-0.5.1-beta.24-windows-x64.zip) |
+| Linux, X11 | **beta** | x86_64: [AppImage](https://github.com/itndot/dictator/releases/download/desktop-v0.5.1-beta.24/Dictator-0.5.1-beta.24-x86_64.AppImage) · [.deb](https://github.com/itndot/dictator/releases/download/desktop-v0.5.1-beta.24/dictator_0.5.1-beta.24_amd64.deb); arm64: [AppImage](https://github.com/itndot/dictator/releases/download/desktop-v0.5.1-beta.24/Dictator-0.5.1-beta.24-aarch64.AppImage) · [.deb](https://github.com/itndot/dictator/releases/download/desktop-v0.5.1-beta.24/dictator_0.5.1-beta.24_arm64.deb) |
 | Linux, Wayland | experimental | same packages, not tested |
 
-The Windows and Linux builds are covered by automated tests but have not been tried on real machines yet, have no auto-update, and the Windows installer is unsigned (SmartScreen will warn). [Release notes](https://github.com/itndot/dictator/releases/tag/desktop-v0.4.3-beta.1) · [report problems](https://github.com/itndot/dictator/issues).
+The Windows and Linux builds are covered by automated tests but have not been tried on real machines yet; they update themselves (each update is signature-checked), and the Windows installer is unsigned (SmartScreen will warn). [Release notes](https://github.com/itndot/dictator/releases/tag/desktop-v0.5.1-beta.24) · [report problems](https://github.com/itndot/dictator/issues).
 
 ## Install
 1. Download [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg), drag Dictator to Applications. It is signed and notarised by Apple.
