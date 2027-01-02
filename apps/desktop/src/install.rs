@@ -175,6 +175,13 @@ fn spawn_installer(file: &Path) -> Result<(), String> {
     {
         use std::os::windows::process::CommandExt;
         c.creation_flags(0x0000_0008 | 0x0000_0200); // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        // Update the copy that is running, wherever the user installed it. NSIS wants `/D=` last and unquoted, even with spaces.
+        if let Some(dir) = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+        {
+            c.raw_arg(format!("/D={}", dir.display()));
+        }
     }
     c.spawn().map(|_| ()).map_err(|e| e.to_string())
 }
