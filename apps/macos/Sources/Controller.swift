@@ -7,10 +7,14 @@ final class Controller {
     let machine = CoreMachine()
     let audio = AudioCapture()
     let overlay = OverlayPanel()
-    let engine = CoreEngine(modelsDir: Settings.modelsDir.path)
+    let engine = Controller.makeEngine()   // движок диктовки; у расшифровки файла свой (`startFileJob`)
     let asrQueue = DispatchQueue(label: "asr", qos: .userInitiated)
+    /// Очередь расшифровки файла: отдельная от `asrQueue`, чтобы диктовка не стояла за файлом.
+    let fileQueue = DispatchQueue(label: "file-asr", qos: .userInitiated)
+    /// Тестовая «диктовка» без микрофона и вставки (только переменные окружения, см. TranscribeSelfTest).
+    var testDictation: TestDictation?
     var target: InsertTarget?
-    /// Идущая расшифровка файла (одна за раз). Пока она есть, диктовка по клавише отказывает (модель одна, очередь общая).
+    /// Идущая расшифровка файла (одна за раз). На время диктовки она встаёт на паузу (`syncFilePause`), потом идёт дальше сама.
     var fileJob: FileJob?
     var onStateChange: (() -> Void)?
     var onNeedPermissions: (() -> Void)?
@@ -21,7 +25,6 @@ final class Controller {
     private var recStart: Date?
 
     init() {
-        if let b = Bundle.main.resourceURL?.appendingPathComponent("models").path { engine.addDir(b) }   // модели из бандла (ru/en/uk) — запасной каталог
         overlay.levelProvider = { [weak self] in self?.audio.level ?? 0 }
         audio.onLimit = { [weak self] in self?.send(DC_EV_LIMIT_REACHED) }
         audio.onConfigChange = { [weak self] in
@@ -30,6 +33,13 @@ final class Controller {
     }
 
     var state: Int32 { machine.state }
+
+    /// Новый движок: основной каталог моделей, модели из бандла (ru/en/uk) — запасной.
+    static func makeEngine() -> CoreEngine {
+        let e = CoreEngine(modelsDir: Settings.modelsDir.path)
+        if let b = Bundle.main.resourceURL?.appendingPathComponent("models").path { e.addDir(b) }
+        return e
+    }
 
     // MARK: модель
     func preloadModel() {
@@ -92,12 +102,8 @@ final class Controller {
 
     // MARK: события → команды
     func send(_ ev: Int32, arg: Int32 = 0, text: String? = nil) {
-        if ev == DC_EV_HOTKEY, fileJob != nil, machine.state == DC_STATE_IDLE {
-            AppLog.i("hotkey ignored: a file is being transcribed")
-            overlay.show(.status(icon: "doc.text", color: T.Accent.warning, text: T.Strings.tfBusyDictation)); overlay.hide(after: T.Hold.errorMs / 1000)
-            return
-        }
         let cmds = machine.handle(ev, arg: arg, text: text)
+        syncFilePause()   // до команд: файл встаёт на паузу раньше, чем начнётся запись
         for c in cmds { exec(c) }
         onStateChange?()
     }
@@ -106,7 +112,7 @@ final class Controller {
     private func exec(_ c: DcCommand) {
         switch c.kind {
         case DC_CMD_START_AUDIO:
-            let delay = Settings.sounds ? T.Limits.startSoundDelayMs / 1000 : 0   // звук старта не должен попасть в запись
+            let delay = Settings.sounds && testDictation == nil ? T.Limits.startSoundDelayMs / 1000 : 0   // звук старта не должен попасть в запись
             if delay > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self.beginRecording() } } else { beginRecording() }
         case DC_CMD_STOP_AUDIO: finishRecording()
         case DC_CMD_SHOW_OVERLAY: showOverlay(kind: c.arg, err: c.arg2)
@@ -119,6 +125,7 @@ final class Controller {
     }
 
     private func showOverlay(kind: Int32, err: Int32) {
+        if testDictation != nil { return }
         switch kind {
         case DC_OV_RECORDING: overlay.show(.recording)
         case DC_OV_PROCESSING: overlay.show(.processing)
@@ -148,7 +155,7 @@ final class Controller {
 
     // MARK: звуки
     private func play(_ s: Int32) {
-        guard Settings.sounds else { return }
+        guard Settings.sounds, testDictation == nil else { return }
         playSound(["start", "stop", "error"][Int(max(0, min(2, s)))], set: Settings.soundSet)
     }
     private func playSound(_ name: String, set: String) {
@@ -165,6 +172,7 @@ final class Controller {
 
     // MARK: запись
     private func beginRecording() {
+        if testDictation != nil { startEngine(); return }   // тест: ни прав, ни микрофона
         guard AXIsProcessTrusted() else { send(DC_EV_AUDIO_FAILED, arg: DC_ERR_ACCESS_DENIED); return }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: startEngine()
@@ -178,8 +186,8 @@ final class Controller {
 
     private func startEngine() {
         unloadTimer?.cancel(); unloadTimer = nil
-        target = Inserter.captureTarget()
-        do { try audio.start(maxSeconds: Int(T.Limits.maxRecordingSeconds)) }
+        if testDictation == nil { target = Inserter.captureTarget() }
+        do { if testDictation == nil { try audio.start(maxSeconds: Int(T.Limits.maxRecordingSeconds)) } }
         catch {
             AppLog.e("recording: failed to start: \(error.localizedDescription)")
             send(DC_EV_AUDIO_FAILED, arg: DC_ERR_GENERIC); return
@@ -192,13 +200,20 @@ final class Controller {
     }
 
     private func finishRecording() {
-        let pcm = audio.stop()
+        let pcm = testDictation?.pcm ?? audio.stop()
         AppLog.i("recording: stop, \(String(format: "%.1f", Double(pcm.count) / 16000)) s of audio (wall clock \(String(format: "%.1f", -(recStart?.timeIntervalSinceNow ?? 0))) s)"); recStart = nil
-        target = Inserter.captureTarget() ?? target
+        if testDictation == nil { target = Inserter.captureTarget() ?? target }
         let lang = Settings.language
+        let gate = fileJob?.gate   // главный поток: файл, который надо дождаться
         if Double(pcm.count) < T.Limits.minRecordingMs * 16 { AppLog.i("recording too short, skipped"); later(DC_EV_RECOGNIZED, text: ""); return }
         asrQueue.async { [self] in
             let (_, lerr) = engine.load(lang)
+            // Запись уже идёт/закончилась без ожидания; теперь, перед самым распознаванием, ждём, пока файл реально встал (обычно он уже стоит).
+            if let gate {
+                let w0 = DispatchTime.now()
+                let parked = gate.waitParked(seconds: T.Limits.pauseWaitSeconds)
+                AppLog.i("recognition: file transcription \(parked ? "is paused" : "did not pause in time, recognizing anyway") (waited \(String(format: "%.2f", Double(DispatchTime.now().uptimeNanoseconds - w0.uptimeNanoseconds) / 1e9)) s)")
+            }
             let t0 = DispatchTime.now()
             let (text, err) = engine.transcribe(pcm, lang: lang)
             if let text {
@@ -214,6 +229,7 @@ final class Controller {
     }
 
     private func insert(_ text: String) {
+        if let t = testDictation { t.onText(text); DispatchQueue.main.async { self.send(DC_EV_INSERTED) }; return }   // тест: ничего не вставляем и буфер не трогаем
         let out = Settings.trailingSpace ? text + " " : text
         Inserter.insert(out, target: target) { [self] r in
             DispatchQueue.main.async {
@@ -222,4 +238,11 @@ final class Controller {
             }
         }
     }
+}
+
+/// Тест без микрофона: «записью» служит готовый звук, «вставкой» — колбэк. Создаётся только хуками окружения (TranscribeSelfTest).
+final class TestDictation {
+    let pcm: [Float]
+    let onText: (String) -> Void
+    init(pcm: [Float], onText: @escaping (String) -> Void) { self.pcm = pcm; self.onText = onText }
 }

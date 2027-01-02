@@ -87,6 +87,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             print("button: \(statusItem.button != nil), subviews: \(statusItem.button?.subviews.count ?? -1), menu items: \(statusItem.menu?.items.count ?? -1)")
             dump(statusItem.menu!, 0); fflush(stdout); NSApp.terminate(nil); return
         }
+        if env["DICTATOR_TEST_DICTATE_ONLY"] != nil, env["DICTATOR_TEST_TRANSCRIBE"] == nil {   // только диктовки без файла: база для сравнения задержек
+            TranscribeSelfTest.dictateOnly(env: env, ctl: ctl); return
+        }
         if let f = env["DICTATOR_TEST_TRANSCRIBE"] {   // расшифровка файла без окна: результаты, время и память в stdout
             TranscribeSelfTest.run(path: f, outDir: env["DICTATOR_TEST_TRANSCRIBE_OUT"], cancelAt: env["DICTATOR_TEST_TRANSCRIBE_CANCEL_AT"].flatMap(Double.init), ctl: ctl)
             return
@@ -249,12 +252,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let first: NSMenuItem
         if let l = ctl.loadingText { first = NSMenuItem(title: l, action: nil, keyEquivalent: ""); first.isEnabled = false }
         else if st == DC_STATE_FINALIZING || st == DC_STATE_INSERTING { first = NSMenuItem(title: T.Strings.menuBusy, action: nil, keyEquivalent: ""); first.isEnabled = false }
-        else if ctl.isTranscribing && st == DC_STATE_IDLE { first = NSMenuItem(title: T.Strings.tfBusyDictation, action: nil, keyEquivalent: ""); first.isEnabled = false }
         else {
             first = NSMenuItem(title: st == DC_STATE_RECORDING ? T.Strings.menuStop : T.Strings.menuStart, action: #selector(toggleFromMenu), keyEquivalent: Settings.hotkeyCode == 97 && Settings.hotkeyMods == 0 && Settings.auxKeyCode < 0 ? String(UnicodeScalar(NSF6FunctionKey)!) : "")
             first.keyEquivalentModifierMask = []; first.target = self
         }
         menu.addItem(first)
+        if let line = ctl.fileStatusLine {   // расшифровка файла: идёт или стоит на паузе, пока диктуешь
+            let t = NSMenuItem(title: line, action: nil, keyEquivalent: ""); t.isEnabled = false
+            t.image = NSImage(systemSymbolName: ctl.fileJob?.dictating == true ? "pause.circle" : "doc.text", accessibilityDescription: nil)
+            menu.addItem(t)
+        }
         let tf = menu.addItem(withTitle: T.Strings.menuTranscribe, action: #selector(openTranscribeWindow), keyEquivalent: ""); tf.target = self
         menu.addItem(.separator())
         menu.addItem(recentsMenu())

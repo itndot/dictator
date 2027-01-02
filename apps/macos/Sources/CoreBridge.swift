@@ -71,6 +71,24 @@ final class CoreEngine {
     }
 }
 
+/// Пауза задания на время диктовки (core/src/pause.rs). Хозяин — Controller: `set` при начале и конце диктовки, `waitParked` перед
+/// своим распознаванием; рабочий поток файла встаёт сам между шагами ядра (`dc_transcribe_stream_gated`) и в `checkpoint`.
+final class PauseGate: @unchecked Sendable {
+    private let p: OpaquePointer = dc_pause_new()
+    fileprivate var raw: OpaquePointer { p }
+    deinit { dc_pause_free(p) }
+    func set(_ want: Bool) { dc_pause_set(p, want ? 1 : 0) }
+    var isRequested: Bool { dc_pause_is_requested(p) != 0 }
+    var isParked: Bool { dc_pause_is_parked(p) != 0 }
+    var parkCount: UInt64 { dc_pause_park_count(p) }
+    func cancel() { dc_pause_cancel(p) }
+    func finish() { dc_pause_finish(p) }
+    /// true — рабочий поток стоит (или задание кончилось/отменено); false — лимит вышел (распознавать можно всё равно: движки разные).
+    func waitParked(seconds: Double) -> Bool { dc_pause_wait_parked(p, UInt32(max(0, seconds) * 1000)) != 0 }
+    /// Для рабочего потока между его собственными шагами. false — задание отменено.
+    func checkpoint() -> Bool { dc_pause_checkpoint(p) != 0 }
+}
+
 /// Контекст расшифровки файла для C-колбэков ядра. Все вызовы идут на том потоке, где вызван `transcribeStream`.
 final class StreamContext {
     let read: (UnsafeMutablePointer<Float>, Int) throws -> Int
@@ -109,7 +127,7 @@ enum StreamOutcome { case done(CoreTranscript), cancelled, failed(String) }
 
 extension CoreEngine {
     /// Расшифровывает поток звука целиком (минуты и часы). Блокирует вызывающий поток — только с фоновой очереди ASR.
-    func transcribeStream(lang: String, _ ctx: StreamContext) -> StreamOutcome {
+    func transcribeStream(lang: String, _ ctx: StreamContext, gate: PauseGate? = nil) -> StreamOutcome {
         var err = [CChar](repeating: 0, count: 512)
         var out: OpaquePointer?
         let rd: DcReadFn = { user, buf, cap in
@@ -120,7 +138,7 @@ extension CoreEngine {
             let c = Unmanaged<StreamContext>.fromOpaque(user!).takeUnretainedValue()
             return c.progress(pos) ? 0 : 1
         }
-        let rc = dc_transcribe_stream(raw, lang, rd, pr, Unmanaged.passUnretained(ctx).toOpaque(), &out, &err, err.count)
+        let rc = dc_transcribe_stream_gated(raw, lang, rd, pr, Unmanaged.passUnretained(ctx).toOpaque(), gate?.raw, &out, &err, err.count)
         switch rc {
         case 0: return out.map { .done(CoreTranscript($0)) } ?? .failed("no result")
         case 1: return .cancelled

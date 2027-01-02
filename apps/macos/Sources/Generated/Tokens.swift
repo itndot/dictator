@@ -76,6 +76,7 @@ enum T {
         static let unloadAfterIdleSeconds: Double = 600.0
         static let unloadMaxColdLoadSeconds: Double = 0.3
         static let startSoundDelayMs: Double = 90.0
+        static let pauseWaitSeconds: Double = 8.0
         static let restoreMs: Double = 700.0
         static let modifierWaitMs: Double = 500.0
         static let learnTimeoutSeconds: Double = 10.0
@@ -220,7 +221,9 @@ enum T {
         static var tfErrNoModel: String { Loc.pick(ru: "Нет модели для выбранного языка. Выбери язык в меню Dictator — модель докачается", en: "No model for the selected language. Pick the language in the Dictator menu and it will download") }
         static var tfErrFailed: String { Loc.pick(ru: "Не удалось расшифровать файл", en: "Couldn't transcribe the file") }
         static var tfErrSave: String { Loc.pick(ru: "Не удалось сохранить файл", en: "Couldn't save the file") }
-        static var tfBusyDictation: String { Loc.pick(ru: "Идёт расшифровка файла — диктовка пока недоступна", en: "Transcribing a file — dictation is unavailable for now") }
+        static var tfPaused: String { Loc.pick(ru: "Пауза: идёт диктовка", en: "Paused while you dictate") }
+        static var tfMenuWorking: String { Loc.pick(ru: "Расшифровка файла", en: "Transcribing a file") }
+        static var tfMenuPaused: String { Loc.pick(ru: "Расшифровка файла: пауза, идёт диктовка", en: "Transcribing a file: paused while you dictate") }
         static var tfBusyAlready: String { Loc.pick(ru: "Уже идёт расшифровка другого файла", en: "Another file is already being transcribed") }
         static var tfBusyRecording: String { Loc.pick(ru: "Сначала закончи диктовку — потом расшифровка файла", en: "Finish dictation first, then transcribe the file") }
         static var menuSettings: String { Loc.pick(ru: "Настройки", en: "Settings") }
