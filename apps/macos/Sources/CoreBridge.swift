@@ -31,6 +31,39 @@ final class CoreEngine {
         return (t < 0 ? nil : t, String(cString: err))
     }
     func unload() { dc_engine_unload(p) }
+    /// Языки со скачанной моделью, по одному на язык (варианты письма вроде ar-EG не дублируются), в порядке реестра.
+    func downloadedLanguages() -> [LangInfo] {
+        var seen = Set<String>()
+        return CoreRegistry.all.filter { l in
+            let b = l.code.split(whereSeparator: { $0 == "-" || $0 == "_" })[0].lowercased()
+            guard hasModel(l.code), !seen.contains(b) else { return false }
+            seen.insert(b); return true
+        }
+    }
+    /// Куски файла для определения языка: (начало, длина) в секундах.
+    static func sampleRanges(duration: Double) -> [(start: Double, length: Double)] {
+        var buf = [Double](repeating: 0, count: 16)
+        let n = dc_detect_sample_ranges(duration, &buf, 8)
+        return (0..<n).map { (buf[2 * $0], buf[2 * $0 + 1]) }
+    }
+    struct Detected { let code: String; let p: Float; let confident: Bool }
+    /// Язык по кускам звука среди скачанных моделей; nil — ответа нет совсем (нет речи или одна модель). Фоновая очередь ASR.
+    func detectLanguage(pieces: [[Float]]) -> Detected? {
+        var err = [CChar](repeating: 0, count: 256), out = [CChar](repeating: 0, count: 40)
+        var p: Float = 0
+        var r: Int32 = -1
+        var ptrs: [UnsafePointer<Float>?] = []
+        var lens: [Int] = []
+        func walk(_ i: Int, _ body: () -> Void) {
+            if i == pieces.count { body(); return }
+            pieces[i].withUnsafeBufferPointer { b in ptrs.append(b.baseAddress); lens.append(b.count); walk(i + 1, body) }
+        }
+        walk(0) { r = dc_engine_detect_language(p_(), ptrs, lens, ptrs.count, &out, out.count, &p, &err, err.count) }
+        if r < 0 { AppLog.e("language detection failed: \(String(cString: err))") }
+        let code = String(cString: out)
+        return r >= 0 && !code.isEmpty ? Detected(code: code, p: p, confident: r == 1) : nil
+    }
+    private func p_() -> OpaquePointer { p }
     func transcribe(_ pcm: [Float], lang: String) -> (String?, String) {
         var err = [CChar](repeating: 0, count: 512)
         let r = pcm.withUnsafeBufferPointer { dc_engine_transcribe(p, lang, $0.baseAddress, $0.count, &err, err.count) }

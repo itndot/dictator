@@ -107,6 +107,15 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
     private let saveButton = NSButton()
     private let newButton = NSButton()
     private let resultBox = NSStackView()
+    // выбор языка файла (не трогает язык диктовки)
+    private let langLabel = NSTextField(labelWithString: T.Strings.tfLangLabel)
+    private let langPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let redoButton = NSButton()
+    private let langHint = NSTextField(labelWithString: T.Strings.tfLangAutoTip)
+    private let langBar = NSStackView()
+    private var usedLang: String?
+    private var usedSource: FileLangSource = .chosen
+    private var madeWith: String?     // выбор в списке, с которым запущена последняя расшифровка (nil — «Авто»)
     private var textView: NSTextView { scroll.documentView as! NSTextView }
     var onChooseFile: (() -> Void)?
     var onDropFile: ((URL) -> Void)?
@@ -181,10 +190,25 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
         let pad: CGFloat = 24
         NSLayoutConstraint.activate([
             drop.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: pad), drop.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -pad),
-            drop.topAnchor.constraint(equalTo: root.topAnchor, constant: pad), drop.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -pad),
+            drop.topAnchor.constraint(equalTo: root.topAnchor, constant: pad),
             col.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: pad), col.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -pad),
-            col.topAnchor.constraint(equalTo: root.topAnchor, constant: pad), col.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -20),
+            col.topAnchor.constraint(equalTo: root.topAnchor, constant: pad),
             header.widthAnchor.constraint(equalTo: col.widthAnchor), work.widthAnchor.constraint(equalTo: col.widthAnchor), resultBox.widthAnchor.constraint(equalTo: col.widthAnchor),
+        ])
+        // строка выбора языка файла: видна, пока не идёт расшифровка
+        langPopup.target = self; langPopup.action = #selector(langChanged); langPopup.controlSize = .regular
+        langPopup.toolTip = T.Strings.tfLangAutoTip
+        redoButton.title = T.Strings.tfRedo; redoButton.bezelStyle = .rounded; redoButton.target = self; redoButton.action = #selector(redoPressed)
+        label(langLabel, 13, .regular, .secondaryLabelColor); label(langHint, 12, .regular, .secondaryLabelColor)
+        let langRow = NSStackView(views: [langLabel, langPopup, redoButton]); langRow.orientation = .horizontal; langRow.spacing = 8; langRow.alignment = .centerY
+        langBar.orientation = .vertical; langBar.alignment = .leading; langBar.spacing = 4
+        langBar.addArrangedSubview(langRow); langBar.addArrangedSubview(langHint)
+        langBar.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(langBar)
+        NSLayoutConstraint.activate([
+            langBar.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: pad), langBar.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -pad),
+            langBar.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -16),
+            drop.bottomAnchor.constraint(equalTo: langBar.topAnchor, constant: -14),
+            col.bottomAnchor.constraint(equalTo: langBar.topAnchor, constant: -14),
         ])
         window.contentView = root
         col.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -197,7 +221,9 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
         mode = m
         drop.isHidden = m != .empty
         let showHeader = m != .empty
-        for v in root.subviews where v is NSStackView { v.isHidden = !showHeader }
+        for v in root.subviews where v is NSStackView && v !== langBar { v.isHidden = !showHeader }
+        langBar.isHidden = m == .working
+        reloadLanguages(); updateRedo()
         work.isHidden = !(m == .working || m == .failed)
         resultBox.isHidden = m != .result
         cancelButton.isHidden = m != .working
@@ -217,7 +243,8 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
     /// Начинает расшифровку файла (проверки — у вызывающего).
     func begin(url: URL, visible: Bool = true) {
         self.url = url; transcript = nil; saved = false; duration = 0; startedAt = Date()
-        let job = FileJob(url: url, language: Settings.language); self.job = job
+        usedLang = nil; usedSource = .chosen; madeWith = selectedLanguage
+        let job = FileJob(url: url, language: selectedLanguage); self.job = job
         nameLabel.stringValue = url.lastPathComponent
         fileIcon.image = NSWorkspace.shared.icon(forFile: url.path)
         statusLabel.stringValue = T.Strings.tfReading; statusLabel.textColor = .secondaryLabelColor
@@ -227,10 +254,12 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
         setMode(.working)
         animateIndeterminate()
         job.onDuration = { [weak self] d in self?.duration = d; self?.updateInfo() }
+        job.onLanguage = { [weak self] code, src in self?.usedLang = code; self?.usedSource = src; self?.updateInfo() }
         job.onStage = { [weak self] s in
             guard let self else { return }
             switch s {
             case .reading: self.statusLabel.stringValue = T.Strings.tfReading
+            case .detecting: self.statusLabel.stringValue = T.Strings.tfDetecting
             case .loadingModel: self.statusLabel.stringValue = T.Strings.tfLoadingModel
             case .recognizing:
                 self.statusLabel.stringValue = T.Strings.tfProgress; self.startedAt = Date()
@@ -256,12 +285,51 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 30) { [weak self] in self?.animateIndeterminate() }
     }
 
+    private func langName(_ code: String) -> String {
+        CoreRegistry.info(code).map { Loc.current == .ru ? $0.nameRu : $0.nameEn } ?? code
+    }
     private func updateInfo() {
-        let lang = CoreRegistry.info(Settings.language).map { Loc.current == .ru ? $0.nameRu : $0.nameEn } ?? Settings.language
-        infoLabel.stringValue = (duration > 0 ? clock(duration) + " · " : "") + lang
+        var parts: [String] = []
+        if duration > 0 { parts.append(clock(duration)) }
+        if let l = usedLang {
+            switch usedSource {
+            case .chosen: parts.append(langName(l))
+            case .detected: parts.append("\(langName(l)) — \(T.Strings.tfLangDetected)")
+            case .fallback: parts.append("\(langName(l)) — \(T.Strings.tfLangFallback)")
+            }
+        }
+        infoLabel.stringValue = parts.joined(separator: " · ")
     }
 
+    // MARK: язык файла
+    /// nil — «Авто».
+    private var selectedLanguage: String? { langPopup.selectedItem?.representedObject as? String }
+    /// Языки со скачанной моделью; «Авто» — если их хотя бы два (иначе выбирать не из чего).
+    private func reloadLanguages() {
+        let keep = langPopup.numberOfItems > 0 ? selectedLanguage : nil
+        var langs = ctl.engine.downloadedLanguages()
+        let dict = Settings.language
+        if !langs.contains(where: { $0.code.caseInsensitiveCompare(dict) == .orderedSame }), ctl.engine.hasModel(dict), let i = CoreRegistry.info(dict) { langs.append(i) }
+        langs.sort { langName($0.code).localizedCaseInsensitiveCompare(langName($1.code)) == .orderedAscending }
+        langPopup.removeAllItems()
+        let auto = langs.count >= 2
+        if auto { langPopup.addItem(withTitle: T.Strings.tfLangAuto); langPopup.lastItem?.representedObject = nil }
+        for l in langs { langPopup.addItem(withTitle: langName(l.code)); langPopup.lastItem?.representedObject = l.code }
+        if let k = keep, let i = langPopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == k }) { langPopup.selectItem(at: i) }
+        else if auto { langPopup.selectItem(at: 0) }
+        else if let i = langPopup.itemArray.firstIndex(where: { ($0.representedObject as? String)?.caseInsensitiveCompare(dict) == .orderedSame }) { langPopup.selectItem(at: i) }
+        updateRedo()
+    }
+    /// Подсказка про «Авто» и кнопка «Расшифровать заново» (когда выбран не тот язык, которым сделан показанный результат).
+    private func updateRedo() {
+        langHint.isHidden = !(selectedLanguage == nil && langPopup.itemArray.first?.representedObject == nil && langPopup.numberOfItems > 1)
+        redoButton.isHidden = !(url != nil && (mode == .result || mode == .failed) && selectedLanguage != madeWith)
+    }
+    @objc private func langChanged() { updateRedo() }
+    @objc private func redoPressed() { if let u = url { onDropFile?(u) } }
+
     private func finish(_ r: FileJobResult) {
+        defer { updateRedo() }
         switch r {
         case .failed(let m):
             setMode(.failed); statusLabel.stringValue = m; statusLabel.textColor = NSColor(hex: T.Accent.error)
@@ -270,7 +338,7 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
             setMode(.failed); statusLabel.stringValue = T.Strings.tfCancelled; statusLabel.textColor = .secondaryLabelColor
             newButtonToWork()
         case .done(let tr):
-            transcript = tr
+            transcript = tr; updateInfo()
             if tr.count == 0 { setMode(.failed); statusLabel.stringValue = T.Strings.tfEmpty; statusLabel.textColor = .secondaryLabelColor; newButtonToWork(); return }
             setMode(.result); render()
         }
@@ -339,7 +407,7 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         if mode == .working { job?.cancel() }
-        job = nil; transcript = nil
+        job = nil; transcript = nil; langPopup.removeAllItems()   // язык файла каждый раз заново: «Авто»
         if mode != .empty { setMode(.empty) }
     }
 
@@ -352,5 +420,10 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
     func selectFormat(_ f: TranscriptFormat, timestamps: Bool) { seg.selectedSegment = f.rawValue; stampBox.state = timestamps ? .on : .off; formatChanged() }
+    /// Названия в списке языков файла (для проверки).
+    var languageTitles: [String] { langPopup.itemTitles }
+    /// Выбрать в списке язык по номеру — как это сделал бы пользователь (показывает «Расшифровать заново»).
+    func selectLanguage(at i: Int) { langPopup.selectItem(at: i); langChanged() }
+    var selectedLanguageIndex: Int { langPopup.indexOfSelectedItem }
     func setDark(_ dark: Bool) { window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); updateBorder() }
 }
