@@ -10,12 +10,29 @@ pub struct Settings {
     pub sounds: bool,
     pub space_after: bool,
     pub autostart: bool,
+    /// Punctuation mask (bits of `PunctOptions`, 63 = as recognised).
+    pub punct_bits: u32,
+    /// "Language of the file": "auto" or a model language code.
+    pub file_lang: String,
+    /// Transcript format: txt, md, srt, vtt, json.
+    pub file_format: String,
+    pub file_timestamps: bool,
+    /// Interface language: "auto", "ru" or "en".
+    pub ui_lang: String,
+    /// Check for updates (at start and after dictation, at most once in 24 h).
+    pub auto_update: bool,
+    /// Unix time of the last finished check (seconds).
+    pub last_update_check: u64,
+    /// Version the user chose to skip.
+    pub skip_version: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         let lang = if crate::i18n::is_ru() { "ru" } else { "en" };
-        Settings { lang: lang.into(), hotkey: "F6".into(), sounds: true, space_after: true, autostart: false }
+        Settings { lang: lang.into(), hotkey: "F6".into(), sounds: true, space_after: true, autostart: false,
+                   punct_bits: 63, file_lang: "auto".into(), file_format: "txt".into(), file_timestamps: false, ui_lang: "auto".into(),
+                   auto_update: true, last_update_check: 0, skip_version: String::new() }
     }
 }
 
@@ -54,5 +71,19 @@ impl Settings {
             let tmp = p.with_extension("tmp");
             if std::fs::write(&tmp, s).is_ok() { let _ = std::fs::rename(tmp, p); }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_settings_files_keep_working() {
+        let s: Settings = serde_json::from_str(r#"{"lang":"en","hotkey":"F6","sounds":false,"space_after":true,"autostart":false}"#).unwrap();
+        assert_eq!(s.lang, "en");
+        assert!(!s.sounds);
+        assert_eq!((s.punct_bits, s.file_lang.as_str(), s.file_format.as_str()), (63, "auto", "txt"));
+        assert!(s.auto_update && s.skip_version.is_empty());
     }
 }

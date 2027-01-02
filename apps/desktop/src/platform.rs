@@ -40,6 +40,31 @@ pub fn open_path(p: &std::path::Path) {
     #[cfg(target_os = "macos")] { let _ = std::process::Command::new("open").arg(p).spawn(); }
 }
 
+/// Opens a web page (only addresses the app itself chose: release notes, releases page).
+pub fn open_url(url: &str) {
+    #[cfg(windows)] { let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn(); }
+    #[cfg(target_os = "linux")] { let _ = std::process::Command::new("xdg-open").arg(url).spawn(); }
+    #[cfg(target_os = "macos")] { let _ = std::process::Command::new("open").arg(url).spawn(); }
+}
+
+/// Shows a file in its folder (selected where the file manager allows it).
+pub fn reveal(p: &std::path::Path) {
+    #[cfg(windows)] { let _ = std::process::Command::new("explorer").arg(format!("/select,{}", p.display())).spawn(); }
+    #[cfg(target_os = "linux")]
+    { let _ = std::process::Command::new("xdg-open").arg(p.parent().unwrap_or(p)).spawn(); }
+    #[cfg(target_os = "macos")] { let _ = std::process::Command::new("open").arg("-R").arg(p).spawn(); }
+}
+
+/// The Windows build is a GUI program: to print in a console (`--transcribe`, `--version`) it attaches to the parent's console,
+/// unless stdout/stderr are already redirected to a file or a pipe.
+pub fn attach_console() {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Console::{AttachConsole, GetStdHandle, ATTACH_PARENT_PROCESS, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE};
+        if GetStdHandle(STD_OUTPUT_HANDLE).is_null() || GetStdHandle(STD_ERROR_HANDLE).is_null() { AttachConsole(ATTACH_PARENT_PROCESS); }
+    }
+}
+
 // ───────────────────────────── Linux ─────────────────────────────
 #[cfg(target_os = "linux")]
 mod imp {

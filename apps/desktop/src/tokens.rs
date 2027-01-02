@@ -37,3 +37,8 @@ pub fn color(path: &str) -> [u8; 4] {
     let p = |i: usize| u8::from_str_radix(&s[i..i + 2], 16).unwrap_or(0);
     [p(0), p(2), p(4), if s.len() >= 8 { p(6) } else { 255 }]
 }
+
+/// Shared UI string from `design/tokens.json` (`strings.<lang>.<key>`), `lang` is "ru" or "en".
+pub fn string(lang: &str, key: &str) -> Option<&'static str> {
+    root()["strings"][lang][key].as_str()
+}
