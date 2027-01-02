@@ -112,6 +112,9 @@ typedef int64_t (*DcReadFn)(void *user, float *buf, size_t cap);
 typedef int32_t (*DcProgressFn)(void *user, double pos_sec);
 /* 0 — готово (*out освободить dc_transcript_free), 1 — отменено, -1 — ошибка (текст в err) */
 int32_t dc_transcribe_stream(DcEngine *e, const char *lang, DcReadFn read, DcProgressFn progress, void *user, DcTranscript **out, char *err, size_t err_len);
+/* То же с паузой (gate из dc_pause_new или NULL): между шагами поток спит, пока хозяин просит паузу; отмена — dc_pause_cancel. */
+typedef struct DcPauseGate DcPauseGate;
+int32_t dc_transcribe_stream_gated(DcEngine *e, const char *lang, DcReadFn read, DcProgressFn progress, void *user, const DcPauseGate *gate, DcTranscript **out, char *err, size_t err_len);
 void dc_transcript_free(DcTranscript *t);
 /* знаки препинания (маска как у dc_punct_apply) применяются к сегментам; можно вызывать повторно */
 void dc_transcript_set_punct(DcTranscript *t, uint32_t bits, const char *lang);
@@ -122,6 +125,21 @@ const char *dc_transcript_language(const DcTranscript *t);
 /* fmt: 0 txt, 1 markdown, 2 srt, 3 vtt, 4 json. timestamps — [mm:ss] у абзацев markdown, ui_ru — подписи заголовка по-русски.
  * Указатель действителен до следующего вызова на этом объекте; NULL — неизвестный формат. */
 const char *dc_transcript_format(DcTranscript *t, int32_t fmt, const char *file, const char *date, int32_t timestamps, int32_t ui_ru);
+/* Пауза задания на время диктовки. Хозяин (оболочка): dc_pause_set(g, 1) при начале диктовки и dc_pause_set(g, 0), когда диктовка
+ * полностью закончилась (любым путём); перед своим распознаванием — dc_pause_wait_parked(g, лимит_мс): 1 — рабочий поток
+ * реально стоит (или задание кончилось), 0 — лимит вышел (распознавать всё равно можно: у диктовки свой движок).
+ * Отмена задания — dc_pause_cancel (будит спящий поток); по окончании задания на любом пути — dc_pause_finish, затем dc_pause_free.
+ * Рабочий поток между своими шагами (чтение файла, загрузка модели) вызывает dc_pause_checkpoint: 0 — выйти, задание отменено. */
+DcPauseGate *dc_pause_new(void);
+void dc_pause_free(DcPauseGate *g);
+void dc_pause_set(const DcPauseGate *g, int32_t want);
+int32_t dc_pause_is_requested(const DcPauseGate *g);
+int32_t dc_pause_is_parked(const DcPauseGate *g);
+uint64_t dc_pause_park_count(const DcPauseGate *g);
+void dc_pause_cancel(const DcPauseGate *g);
+void dc_pause_finish(const DcPauseGate *g);
+int32_t dc_pause_wait_parked(const DcPauseGate *g, uint32_t limit_ms);
+int32_t dc_pause_checkpoint(const DcPauseGate *g);
 #ifdef __cplusplus
 }
 #endif

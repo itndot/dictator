@@ -4,6 +4,7 @@
 use crate::capture::Capture;
 use crate::engine::Engine;
 use crate::machine::*;
+use crate::pause::PauseGate;
 use crate::registry;
 use crate::transcript::Segment;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -208,6 +209,11 @@ pub type DcProgressFn = unsafe extern "C" fn(user: *mut c_void, pos_sec: f64) ->
 /// вызовами на этом движке. 0 — готово (*out — результат, освободить dc_transcript_free), 1 — отменено, -1 — ошибка (текст в err).
 #[no_mangle] pub unsafe extern "C" fn dc_transcribe_stream(e: *mut DcEngine, lang: *const c_char, read: DcReadFn, progress: Option<DcProgressFn>, user: *mut c_void,
                                                            out: *mut *mut DcTranscript, err: *mut c_char, err_len: usize) -> i32 {
+    dc_transcribe_stream_gated(e, lang, read, progress, user, std::ptr::null(), out, err, err_len)
+}
+/// То же с паузой: `gate` (может быть NULL) — объект из dc_pause_new, живёт не меньше вызова.
+#[no_mangle] pub unsafe extern "C" fn dc_transcribe_stream_gated(e: *mut DcEngine, lang: *const c_char, read: DcReadFn, progress: Option<DcProgressFn>, user: *mut c_void,
+                                                                 gate: *const DcPauseGate, out: *mut *mut DcTranscript, err: *mut c_char, err_len: usize) -> i32 {
     let Some(e) = e.as_mut() else { put_err("нет движка", err, err_len); return -1 };
     if out.is_null() { put_err("нет места для результата", err, err_len); return -1 }
     *out = std::ptr::null_mut();
@@ -216,12 +222,30 @@ pub type DcProgressFn = unsafe extern "C" fn(user: *mut c_void, pos_sec: f64) ->
         if n < 0 { Err("ошибка чтения звука".to_string()) } else { Ok(n as usize) }
     };
     let mut pr = |p: f64| -> bool { progress.is_none_or(|f| f(user, p) == 0) };
-    match crate::longform::transcribe_stream(e.engine_mut(), cstr(lang), &mut rd, &mut pr) {
+    match crate::longform::transcribe_stream_gated(e.engine_mut(), cstr(lang), &mut rd, &mut pr, gate.as_ref().map(|g| &g.0)) {
         Ok(Some(t)) => { *out = Box::into_raw(Box::new(DcTranscript::new(t.segments, t.language, t.duration_sec))); 0 }
         Ok(None) => 1,
         Err(m) => { put_err(&m, err, err_len); -1 }
     }
 }
+// ---------- пауза задания ----------
+pub struct DcPauseGate(PauseGate);
+#[no_mangle] pub extern "C" fn dc_pause_new() -> *mut DcPauseGate { Box::into_raw(Box::new(DcPauseGate(PauseGate::new()))) }
+/// Освобождать после того, как рабочий поток задания вышел из всех вызовов.
+#[no_mangle] pub unsafe extern "C" fn dc_pause_free(g: *mut DcPauseGate) { if !g.is_null() { drop(Box::from_raw(g)); } }
+#[no_mangle] pub unsafe extern "C" fn dc_pause_set(g: *const DcPauseGate, want: i32) { if let Some(g) = g.as_ref() { g.0.set_paused(want != 0); } }
+#[no_mangle] pub unsafe extern "C" fn dc_pause_is_requested(g: *const DcPauseGate) -> i32 { g.as_ref().map_or(0, |g| g.0.is_requested() as i32) }
+#[no_mangle] pub unsafe extern "C" fn dc_pause_is_parked(g: *const DcPauseGate) -> i32 { g.as_ref().map_or(0, |g| g.0.is_parked() as i32) }
+#[no_mangle] pub unsafe extern "C" fn dc_pause_park_count(g: *const DcPauseGate) -> u64 { g.as_ref().map_or(0, |g| g.0.park_count()) }
+#[no_mangle] pub unsafe extern "C" fn dc_pause_cancel(g: *const DcPauseGate) { if let Some(g) = g.as_ref() { g.0.cancel(); } }
+#[no_mangle] pub unsafe extern "C" fn dc_pause_finish(g: *const DcPauseGate) { if let Some(g) = g.as_ref() { g.0.finish(); } }
+/// 1 — поток встал (или задание кончилось/отменено), 0 — лимит вышел или пауза не запрошена.
+#[no_mangle] pub unsafe extern "C" fn dc_pause_wait_parked(g: *const DcPauseGate, limit_ms: u32) -> i32 {
+    g.as_ref().map_or(1, |g| g.0.wait_parked(std::time::Duration::from_millis(limit_ms as u64)) as i32)
+}
+/// Для рабочего потока между шагами, которые делает сама оболочка. 1 — продолжать, 0 — задание отменено.
+#[no_mangle] pub unsafe extern "C" fn dc_pause_checkpoint(g: *const DcPauseGate) -> i32 { g.as_ref().map_or(1, |g| g.0.checkpoint() as i32) }
+
 #[no_mangle] pub unsafe extern "C" fn dc_transcript_free(t: *mut DcTranscript) { if !t.is_null() { drop(Box::from_raw(t)); } }
 /// Применяет знаки препинания (маска как у dc_punct_apply) к сегментам; можно вызывать повторно с другой маской.
 #[no_mangle] pub unsafe extern "C" fn dc_transcript_set_punct(t: *mut DcTranscript, bits: u32, lang: *const c_char) {

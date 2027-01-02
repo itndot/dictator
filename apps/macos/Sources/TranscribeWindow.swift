@@ -88,6 +88,12 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
     private var saved = false
     private var duration = 0.0
     private var startedAt = Date()
+    private var paused = false
+    private var pausedSince: Date?
+    private var pausedTotal: TimeInterval = 0
+    private var statusBeforePause = ""
+    /// Статус работы; пока идёт пауза, он запоминается и вернётся после неё.
+    private func setStatus(_ s: String) { if paused { statusBeforePause = s } else { statusLabel.stringValue = s } }
 
     private let root = DropRootView()
     private let drop = DropZoneView()
@@ -254,15 +260,18 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
         setMode(.working)
         animateIndeterminate()
         job.onDuration = { [weak self] d in self?.duration = d; self?.updateInfo() }
+        paused = false; pausedTotal = 0; pausedSince = nil
+        job.onPause = { [weak self] on in self?.setPaused(on) }
         job.onLanguage = { [weak self] code, src in self?.usedLang = code; self?.usedSource = src; self?.updateInfo() }
         job.onStage = { [weak self] s in
             guard let self else { return }
             switch s {
-            case .reading: self.statusLabel.stringValue = T.Strings.tfReading
-            case .detecting: self.statusLabel.stringValue = T.Strings.tfDetecting
-            case .loadingModel: self.statusLabel.stringValue = T.Strings.tfLoadingModel
+            case .reading: self.setStatus(T.Strings.tfReading)
+            case .detecting: self.setStatus(T.Strings.tfDetecting)
+            case .loadingModel: self.setStatus(T.Strings.tfLoadingModel)
             case .recognizing:
-                self.statusLabel.stringValue = T.Strings.tfProgress; self.startedAt = Date()
+                self.setStatus(T.Strings.tfProgress)
+                self.startedAt = Date(); self.pausedTotal = 0; self.pausedSince = self.paused ? Date() : nil   // время на паузе в оценку не входит
                 if self.duration > 0 { self.bar.indeterminate = false; self.percentLabel.stringValue = "0%" }
             }
         }
@@ -270,13 +279,30 @@ final class TranscribeWindow: NSObject, NSWindowDelegate {
             guard let self, self.duration > 0, !self.bar.indeterminate else { return }
             let f = min(max(pos / self.duration, 0), 1)
             self.bar.value = f; self.percentLabel.stringValue = "\(Int(f * 100))%"
-            self.statusLabel.stringValue = "\(T.Strings.tfProgress) \(clock(pos)) / \(clock(self.duration))"
-            let el = Date().timeIntervalSince(self.startedAt)
+            self.setStatus("\(T.Strings.tfProgress) \(clock(pos)) / \(clock(self.duration))")   // запоздавший отчёт не затирает статус паузы
+            if self.paused { return }
+            let el = Date().timeIntervalSince(self.startedAt) - self.pausedTotal
             if f > 0.02 && el > 2 { self.etaLabel.stringValue = "\(T.Strings.tfRemaining) \(clock(el * (1 - f) / f))" }
         }
         job.onFinish = { [weak self, weak job] r in if let self, self.job === job { self.finish(r) } }
         if visible { show() }
         ctl.startFileJob(job)
+    }
+
+    /// Диктовка идёт — расшифровка на паузе: показываем это, полоса и позиция остаются на месте, оценка не считает паузу.
+    private func setPaused(_ on: Bool) {
+        guard on != paused, mode == .working else { return }
+        paused = on
+        if on {
+            pausedSince = Date()
+            statusBeforePause = statusLabel.stringValue
+            statusLabel.stringValue = T.Strings.tfPaused
+            etaLabel.stringValue = ""
+        } else {
+            if let t = pausedSince { pausedTotal += Date().timeIntervalSince(t) }
+            pausedSince = nil
+            statusLabel.stringValue = statusBeforePause
+        }
     }
 
     private func animateIndeterminate() {
