@@ -1,0 +1,59 @@
+[package]
+name = "dictator-desktop"
+version = "0.5.1-beta.1"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Dictator shell for Windows and Linux: tray, hotkey, microphone, overlay, paste."
+rust-version = "1.80"
+
+[[bin]]
+name = "dictator"
+path = "src/main.rs"
+
+[dependencies]
+ab_glyph = "0.2"
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+base64 = "0.23.1"
+cpal = "0.15"
+dictator-core = { path = "../../core" }
+dirs = "5"
+ed25519-dalek = { version = "2.1.1", default-features = false, features = ["std"] }
+flate2 = "1"
+log = { version = "0.4", features = ["std"] }
+png = "0.17"
+raw-window-handle = "0.6"
+rfd = { version = "0.18", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10.9"
+softbuffer = "0.4"
+symphonia = { version = "0.5.5", features = ["all"] }
+sys-locale = "0.3"
+tiny-skia = "0.11"
+ureq = "2"
+winit = "0.30"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+global-hotkey = "0.6"
+muda = "0.15"
+tray-icon = "0.19"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+zbus = "5"
+x11rb = { version = "0.13", features = ["xtest", "randr"] }
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_Console", "Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry", "Win32_System_Threading", "Win32_Graphics_Gdi", "Win32_Security"] }
+winreg = "0.52"
+
+[target."cfg(windows)".build-dependencies]
+winresource = "0.1.34"

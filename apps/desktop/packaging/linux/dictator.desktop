@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Dictator
+GenericName=Voice dictation
+Comment=Local push-to-talk dictation
+Comment[ru]=Локальная диктовка голосом
+Exec=dictator
+Icon=dictator
+Terminal=false
+Categories=Utility;Accessibility;AudioVideo;
+Keywords=dictation;speech;voice;диктовка;
+StartupNotify=false

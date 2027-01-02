@@ -1,6 +1,6 @@
 # Dictator: портирование на Windows и Linux
 
-Статус: **основа готова, порты не написаны**. «Проверено» = выполнено на macOS; «план» = не запускалось.
+Статус: **есть бета-порт для Windows и Linux в `apps/desktop/`** (один Rust-крейт-оболочка поверх `dictator-core`, ветка `feat/desktop-shell`); подробности и честная таблица «что где работает» — в [apps/desktop/README.md](../apps/desktop/README.md). Разделы «Windows» и «Linux» ниже — исходный план; реализованное отличается в деталях (см. «Что реализовано в бете»). «Проверено» = выполнено на macOS или в CI; «план» = не запускалось.
 
 ## Что уже платформенно-независимо (core/, Rust, `dictator-core`)
 Проверено: `cargo test` (ring buffer SPSC, ресемплер, RMS/лимит, машина состояний, реестр языков, склейка слов); `cargo check` под Windows/Linux — см. раздел «Проверка таргетов» внизу.
@@ -25,6 +25,16 @@
 Остальное платформенное: глобальный хоткей, трей/меню (язык из `dc_lang_*`, «Последние» из `dc_recents_*`), права, автозапуск, подпись/установщик, каталог моделей (передаётся в `dc_engine_new`), число потоков tinyasr (`dc_engine_set_threads`: число быстрых ядер).
 
 Требования к энергии (как на macOS): в простое ни таймеров, ни опроса, устройство ввода закрыто; анимации/таймеры только пока видна плашка; модель можно выгружать через 10 мин простоя, если холодная загрузка ≤0,3 с.
+
+## Что реализовано в бете (`apps/desktop`)
+Проверено в CI (GitHub Actions); человеком на настоящем рабочем столе — **не** проверено.
+- Ядро подключено как Rust-зависимость (path), машина состояний и события используются как есть; оболочка исполняет команды `DC_CMD_*` (`src/main.rs`).
+- Токены дизайна читаются из `design/tokens.json` во время компиляции (`include_str!`), манифест моделей — из `apps/macos/Resources/models-manifest.json`; строки ru/en — `src/i18n.rs`.
+- Windows: `RegisterHotKey` (крейт global-hotkey), трей — tray-icon/muda, вставка — `SendInput`, звук — cpal/WASAPI, автозапуск — `HKCU\…\Run`. Плашка — winit + softbuffer + tiny-skia, окно `WS_EX_NOACTIVATE|TOOLWINDOW`, click-through.
+- Linux X11: `XGrabKey` (x11rb, поток блокируется в `wait_for_event` — без опроса), вставка XTEST (Ctrl+V; Ctrl+Shift+V по `WM_CLASS` терминалов), плашка — override-redirect, трей — StatusNotifierItem (ksni, без GTK), звук — cpal/ALSA (через pulse/pipewire-alsa), автозапуск — `~/.config/autostart`.
+- Linux Wayland: глобальная клавиша через XDG GlobalShortcuts portal (zbus; **не проверено** — в CI нет композитора), запасной путь — `dictator --toggle` (unix-сокет) по горячей клавише композитора; вставка — `wtype`/`ydotool`, иначе только копирование + уведомление.
+- С 0.5.1-beta: паритет с macOS 0.5.1 — знаки препинания, компактное меню, «Расшифровать файл…» (`src/decode.rs`, `src/filejob.rs`, ядро `longform`/`transcript`), язык файла (автоопределение tinylid), язык интерфейса, отчёт, автообновление (`src/update.rs`, `src/install.rs`; подпись Ed25519 тем же ключом, что у Sparkle). Подробности и таблица — в [apps/desktop/README.md](../apps/desktop/README.md), выпуск — в [RELEASE.md](RELEASE.md).
+- Не сделано: определение парольных полей, вставка в окна с повышенными правами (UIPI), подпись Authenticode, сохранение не-текстового содержимого буфера, blur/Mica и тень плашки, окно результата и перетаскивание файла (результат сохраняется рядом с файлом), наборы звуков macOS.
 
 ## Windows (план, не проверено)
 - Язык: **Rust + windows-rs**, линковка с `dictator-core` как с крейтом (без FFI).

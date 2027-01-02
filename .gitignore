@@ -18,10 +18,14 @@ apps/macos/signing.conf
 scripts/publish.conf
 
 
-# test audio: only the two small clips used by core/tests/regression.rs are tracked
+# test audio: the two small clips used by core/tests/regression.rs and four encodings of ru1 for apps/desktop/tests/transcribe-cli.sh are tracked
 testdata/*
 !testdata/ru1.f32
 !testdata/ja1.f32
+!testdata/ru1.mp3
+!testdata/ru1.m4a
+!testdata/ru1.flac
+!testdata/ru1.opus
 !testdata/README.md
 
 # icon/tray design candidates: only the chosen ones are tracked
@@ -29,3 +33,4 @@ assets/icon-candidates/*
 !assets/icon-candidates/d-mono1.png
 assets/tray-candidates/*
 !assets/tray-candidates/1-cap-*.svg
+apps/desktop/target/

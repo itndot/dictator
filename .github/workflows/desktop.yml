@@ -1,0 +1,191 @@
+name: Desktop (Windows, Linux)
+on:
+  push:
+    branches: [feat/desktop-shell]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  BETA_VERSION: 0.5.1-beta.${{ github.run_number }}
+
+jobs:
+  licenses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/fetch-tinyasr.sh
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: apps/desktop/Cargo.toml
+          command: check licenses
+
+  core-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: scripts/fetch-tinyasr.sh
+        shell: bash
+        env:
+          MSYS_NO_PATHCONV: "1"
+      - name: dictator-core tests
+        run: cd core && cargo test --release --lib --tests
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, arch: x86_64 }
+          - { os: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry
+          key: cargo-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('apps/desktop/Cargo.lock') }}
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config \
+            xvfb openbox xdotool x11-utils imagemagick python3-tk x11-apps \
+            pulseaudio pulseaudio-utils libasound2-plugins libxkbcommon-x11-0 xclip xinput python3-xlib ffmpeg
+      - run: scripts/fetch-tinyasr.sh
+      - name: Models (bundled set, size and sha1 verified)
+        run: MODELS_DIR=$RUNNER_TEMP/models scripts/fetch-models.sh
+      - name: Unit tests
+        run: cd apps/desktop && cargo test --release --locked
+      - name: Build release
+        run: cd apps/desktop && cargo build --release --locked
+      - name: Transcribe files (--transcribe, formats, auto language, long input)
+        run: apps/desktop/tests/transcribe-cli.sh $PWD/apps/desktop/target/release/dictator $RUNNER_TEMP/models testdata $RUNNER_TEMP/transcribe-cli
+      - name: End-to-end (Xvfb + virtual microphone)
+        run: apps/desktop/tests/e2e-linux.sh apps/desktop/target/release/dictator $RUNNER_TEMP/models testdata/ru1.f32 $RUNNER_TEMP/e2e-artifacts
+      - name: Upload end-to-end artifacts (screenshots, logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/e2e-artifacts
+          if-no-files-found: warn
+      - name: Packages (.deb, AppImage)
+        run: apps/desktop/packaging/linux/build-packages.sh "$BETA_VERSION" $RUNNER_TEMP/models dist
+      - name: Package sanity (deb contents, AppImage runs)
+        run: |
+          dpkg-deb -I dist/*.deb | head -20
+          dpkg-deb -c dist/*.deb | grep -E "bin/dictator|models/"
+          chmod +x dist/*.AppImage
+          dist/*.AppImage --appimage-extract-and-run --version
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dictator-linux-${{ matrix.arch }}
+          path: dist/*
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: scripts/fetch-tinyasr.sh
+        shell: bash
+        env:
+          MSYS_NO_PATHCONV: "1"
+      - name: Models (bundled set, size and sha1 verified)
+        shell: bash
+        run: MODELS_DIR="$RUNNER_TEMP/models" scripts/fetch-models.sh
+      - name: Unit tests
+        run: cd apps/desktop; cargo test --release --locked
+      - name: Build release
+        run: cd apps/desktop; cargo build --release --locked
+      - name: Transcribe files (--transcribe, formats, auto language, long input)
+        shell: bash
+        run: apps/desktop/tests/transcribe-cli.sh "$PWD/apps/desktop/target/release/dictator.exe" "$RUNNER_TEMP/models" testdata "$RUNNER_TEMP/transcribe-cli"
+      - name: File job in the GUI shell (overlay, saving)
+        shell: pwsh
+        run: |
+          Copy-Item testdata\ru1.mp3 "$env:RUNNER_TEMP\voice.mp3"
+          $env:DICTATOR_MODELS = "$env:RUNNER_TEMP\models"
+          $p = Start-Process -FilePath "$PWD\apps\desktop\target\release\dictator.exe" -ArgumentList '--open-file', "$env:RUNNER_TEMP\voice.mp3", '--no-tray', '--no-hotkey', '--no-sound', '--stderr-log', '--insert', 'stdout', '--exit-after', '--allow-multiple' `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\filejob-out.txt" -RedirectStandardError "$env:RUNNER_TEMP\filejob-err.txt" -PassThru -NoNewWindow
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); Get-Content "$env:RUNNER_TEMP\filejob-err.txt" | Select-Object -Last 20; Write-Error 'timeout'; exit 1 }
+          Get-Content "$env:RUNNER_TEMP\filejob-out.txt"
+          if (-not (Select-String -Path "$env:RUNNER_TEMP\filejob-out.txt" -Pattern '^TRANSCRIBED: ' -Quiet)) { Get-Content "$env:RUNNER_TEMP\filejob-err.txt" | Select-Object -Last 20; Write-Error 'no TRANSCRIBED line'; exit 1 }
+          $t = (Get-Content -Raw -Encoding utf8 "$env:RUNNER_TEMP\voice.txt").ToLower()
+          foreach ($w in 'привет', 'логи') { if (-not $t.Contains($w)) { Write-Error "missing $w"; exit 1 } }
+      - name: Smoke test (pipeline from file, SendInput paste if the desktop is interactive)
+        shell: pwsh
+        continue-on-error: true
+        run: apps/desktop/tests/smoke-windows.ps1 -Exe "$PWD\apps\desktop\target\release\dictator.exe" -Models "$env:RUNNER_TEMP\models" -Audio "$PWD\testdata\ru1.f32" -Art "$env:RUNNER_TEMP\win-artifacts"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-windows
+          path: ${{ runner.temp }}/win-artifacts
+          if-no-files-found: warn
+      - name: Fail on pipeline errors (paste check is informational)
+        shell: pwsh
+        run: |
+          $f = "$env:RUNNER_TEMP\win-artifacts\pipeline-stdout.txt"
+          if (-not (Test-Path $f)) { Write-Error 'no pipeline output'; exit 1 }
+          if (-not ((Get-Content -Raw -Encoding utf8 $f).ToLower().Contains('привет'))) { Write-Error 'pipeline output has no expected text'; exit 1 }
+      - name: Stage and zip
+        shell: pwsh
+        run: |
+          $v = $env:BETA_VERSION
+          $s = "stage\Dictator-$v-windows-x64"
+          New-Item -ItemType Directory -Force "$s\models" | Out-Null
+          Copy-Item apps\desktop\target\release\dictator.exe $s
+          Copy-Item LICENSE, NOTICE $s
+          Copy-Item "$env:RUNNER_TEMP\models\en-ru-uk.tzf", "$env:RUNNER_TEMP\models\silero_vad.onnx", "$env:RUNNER_TEMP\models\tinypar.tpar", "$env:RUNNER_TEMP\models\tinylid.bin" "$s\models"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "$s\*" -DestinationPath "dist\Dictator-$v-windows-x64.zip"
+          # NSIS installer (per-user, no admin rights)
+          choco install nsis -y --no-progress | Out-Null
+          $vi = ($v -replace '-beta\.', '.')
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 "/DVERSION=$v" "/DVIVERSION=$vi" "/DSTAGE=$PWD\$s" "/DOUT=$PWD\dist\Dictator-$v-windows-x64-setup.exe" apps\desktop\packaging\windows\dictator.nsi
+          Get-ChildItem dist | Format-Table Name, Length
+      - name: Installer, update over a running copy
+        shell: pwsh
+        run: |
+          $v = $env:BETA_VERSION
+          $setup = "$PWD\dist\Dictator-$v-windows-x64-setup.exe"
+          $inst = "$env:RUNNER_TEMP\dictator-installed"
+          # not Start-Process -Wait: it also waits for the app that the /UPDATE installer starts
+          function Run-Setup($argv) {
+            $p = Start-Process -FilePath $setup -ArgumentList $argv -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error 'installer timeout'; exit 1 }
+            if ($p.ExitCode -ne 0) { Write-Error "installer exit $($p.ExitCode)"; exit 1 }
+          }
+          Run-Setup @('/S', "/D=$inst")
+          foreach ($f in 'dictator.exe', 'models\en-ru-uk.tzf', 'models\tinylid.bin', 'Uninstall.exe') { if (-not (Test-Path "$inst\$f")) { Write-Error "missing $f after install"; exit 1 } }
+          $reg = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Dictator').DisplayVersion
+          if ($reg -ne $v) { Write-Error "DisplayVersion $reg"; exit 1 }
+          $ver = & "$inst\dictator.exe" --version
+          Write-Host "installed: $ver"
+          # a running copy, then the installer exactly as the app's updater starts it
+          $old = Start-Process -FilePath "$inst\dictator.exe" -ArgumentList '--allow-multiple', '--no-hotkey' -PassThru
+          Start-Sleep 4
+          if ($old.HasExited) { Write-Error 'the installed app exited by itself'; exit 1 }
+          Run-Setup @('/S', '/UPDATE', "/D=$inst")
+          Start-Sleep 5
+          if (-not $old.HasExited) { Write-Error 'the old instance was not closed by the installer'; exit 1 }
+          $new = Get-Process dictator -ErrorAction SilentlyContinue
+          if (-not $new) { Write-Error 'the app was not started after the update'; exit 1 }
+          Write-Host "restarted: pid $($new.Id) (old $($old.Id))"
+          Stop-Process -Name dictator -Force -ErrorAction SilentlyContinue
+          $u = Start-Process -FilePath "$inst\Uninstall.exe" -ArgumentList '/S' -PassThru
+          [void]$u.WaitForExit(60000)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dictator-windows-x64
+          path: dist/*
