@@ -160,8 +160,13 @@ jobs:
           $v = $env:BETA_VERSION
           $setup = "$PWD\dist\Dictator-$v-windows-x64-setup.exe"
           $inst = "$env:RUNNER_TEMP\dictator-installed"
-          $p = Start-Process -FilePath $setup -ArgumentList '/S', "/D=$inst" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Write-Error "installer exit $($p.ExitCode)"; exit 1 }
+          # not Start-Process -Wait: it also waits for the app that the /UPDATE installer starts
+          function Run-Setup($argv) {
+            $p = Start-Process -FilePath $setup -ArgumentList $argv -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error 'installer timeout'; exit 1 }
+            if ($p.ExitCode -ne 0) { Write-Error "installer exit $($p.ExitCode)"; exit 1 }
+          }
+          Run-Setup @('/S', "/D=$inst")
           foreach ($f in 'dictator.exe', 'models\en-ru-uk.tzf', 'models\tinylid.bin', 'Uninstall.exe') { if (-not (Test-Path "$inst\$f")) { Write-Error "missing $f after install"; exit 1 } }
           $reg = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Dictator').DisplayVersion
           if ($reg -ne $v) { Write-Error "DisplayVersion $reg"; exit 1 }
@@ -171,15 +176,15 @@ jobs:
           $old = Start-Process -FilePath "$inst\dictator.exe" -ArgumentList '--allow-multiple', '--no-hotkey' -PassThru
           Start-Sleep 4
           if ($old.HasExited) { Write-Error 'the installed app exited by itself'; exit 1 }
-          $p = Start-Process -FilePath $setup -ArgumentList '/S', '/UPDATE', "/D=$inst" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Write-Error "update exit $($p.ExitCode)"; exit 1 }
+          Run-Setup @('/S', '/UPDATE', "/D=$inst")
           Start-Sleep 5
           if (-not $old.HasExited) { Write-Error 'the old instance was not closed by the installer'; exit 1 }
           $new = Get-Process dictator -ErrorAction SilentlyContinue
           if (-not $new) { Write-Error 'the app was not started after the update'; exit 1 }
           Write-Host "restarted: pid $($new.Id) (old $($old.Id))"
           Stop-Process -Name dictator -Force -ErrorAction SilentlyContinue
-          Start-Process -FilePath "$inst\Uninstall.exe" -ArgumentList '/S' -Wait
+          $u = Start-Process -FilePath "$inst\Uninstall.exe" -ArgumentList '/S' -PassThru
+          [void]$u.WaitForExit(60000)
       - uses: actions/upload-artifact@v4
         with:
           name: dictator-windows-x64
