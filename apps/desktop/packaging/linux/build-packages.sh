@@ -13,7 +13,7 @@ trap 'rm -rf "$STAGE"' EXIT
 
 fill_tree() { # $1 = prefix dir (…/usr)
   install -Dm755 "$BIN" "$1/bin/dictator"
-  for f in en-ru-uk.tzf silero_vad.onnx tinypar.tpar; do install -Dm644 "$MODELS/$f" "$1/share/dictator/models/$f"; done
+  for f in en-ru-uk.tzf silero_vad.onnx tinypar.tpar tinylid.bin; do install -Dm644 "$MODELS/$f" "$1/share/dictator/models/$f"; done
   install -Dm644 "$HERE/dictator.desktop" "$1/share/applications/dictator.desktop"
   install -Dm644 "$DESK/assets/icon-256.png" "$1/share/icons/hicolor/256x256/apps/dictator.png"
   install -Dm644 "$ROOT/LICENSE" "$1/share/doc/dictator/copyright"
@@ -34,8 +34,8 @@ Priority: optional
 Architecture: $DEBARCH
 Installed-Size: $SIZE
 Depends: libc6, libasound2t64 | libasound2, libxkbcommon0, libxkbcommon-x11-0, libxcb1
-Recommends: libasound2-plugins, xdg-utils
-Suggests: wtype, wl-clipboard, ydotool, libnotify-bin
+Recommends: libasound2-plugins, xdg-utils, libdbus-1-3
+Suggests: wtype, wl-clipboard, ydotool, libnotify-bin, ffmpeg
 Maintainer: it&. <noreply@itndot.com>
 Homepage: https://github.com/itndot/dictator
 Description: local push-to-talk dictation
