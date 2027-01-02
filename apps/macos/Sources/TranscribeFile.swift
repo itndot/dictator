@@ -6,19 +6,25 @@ import UniformTypeIdentifiers
 /// Расшифровка файла: фоновое задание (декодирование AVFoundation → ядро) и окно результата.
 /// Логика нарезки, распознавания и форматов — в ядре (core/src/longform.rs, transcript.rs); здесь только файл, очередь и окно.
 
-enum FileJobStage { case reading, loadingModel, recognizing }
+enum FileJobStage { case reading, detecting, loadingModel, recognizing }
+/// Откуда взят язык расшифровки: выбран вручную, определён по звуку или взят язык диктовки, потому что определить не вышло.
+enum FileLangSource { case chosen, detected, fallback }
 enum FileJobResult { case done(CoreTranscript), cancelled, failed(String) }
 
 final class FileJob: @unchecked Sendable {
     let url: URL
-    let language: String
+    /// Язык, выбранный в окне; nil — «Авто» (определить по файлу среди скачанных моделей).
+    let language: String?
+    /// Язык диктовки: запасной, когда автоопределение не уверено.
+    let fallbackLanguage: String
     private let cancelFlag = Atomic<Bool>(false)
     // все колбэки вызываются на главном потоке
     var onStage: ((FileJobStage) -> Void)?
     var onDuration: ((Double) -> Void)?
     var onProgress: ((Double) -> Void)?
+    var onLanguage: ((String, FileLangSource) -> Void)?
     var onFinish: ((FileJobResult) -> Void)?
-    init(url: URL, language: String) { self.url = url; self.language = language }
+    init(url: URL, language: String?, fallbackLanguage: String = Settings.language) { self.url = url; self.language = language; self.fallbackLanguage = fallbackLanguage }
     func cancel() { cancelFlag.store(true, ordering: .relaxed) }
     var isCancelled: Bool { cancelFlag.load(ordering: .relaxed) }
 }
@@ -32,12 +38,26 @@ func fileErrorMessage(_ e: Error) -> String {
 extension Controller {
     var isTranscribing: Bool { fileJob != nil }
 
+    /// Автоопределение языка файла: короткие куски из разных мест файла → ядро (tinylid) → язык среди скачанных моделей.
+    /// Нет уверенного ответа (мало речи, одна модель, низкая вероятность) — язык диктовки. Только на очереди ASR.
+    func detectFileLanguage(url: URL, duration: Double, fallback: String) -> (String, FileLangSource) {
+        var pieces: [[Float]] = []
+        for r in CoreEngine.sampleRanges(duration: duration) {
+            guard let rd = try? FileAudioReader(url: url, range: r.length > 0 && duration > 50 ? r : nil) else { continue }
+            var all: [Float] = []
+            var buf = [Float](repeating: 0, count: 16000)
+            while all.count < Int(r.length * 16000) + 16000, let n = try? rd.read(into: &buf, cap: buf.count), n > 0 { all.append(contentsOf: buf[..<n]) }
+            if !all.isEmpty { pieces.append(all) }
+        }
+        guard let d = engine.detectLanguage(pieces: pieces), d.confident, engine.hasModel(d.code) else { return (fallback, .fallback) }
+        return (d.code, .detected)
+    }
+
     /// Запускает задание на очереди ASR (та же очередь, что у диктовки: модель одна; пока идёт файл, диктовка вежливо отказывает).
     func startFileJob(_ job: FileJob) {
         fileJob = job
         onStateChange?()
-        let lang = job.language
-        AppLog.i("file transcription: start, language \(lang)")
+        AppLog.i("file transcription: start, language \(job.language ?? "auto")")
         asrQueue.async { [self] in
             let t0 = DispatchTime.now()
             let main = { (f: @escaping () -> Void) in DispatchQueue.main.async(execute: f) }
@@ -47,6 +67,16 @@ extension Controller {
                 let reader = try FileAudioReader(url: job.url)
                 audioSeconds = reader.duration
                 main { job.onDuration?(reader.duration) }
+                var lang = job.language ?? job.fallbackLanguage
+                if !job.isCancelled, job.language == nil {
+                    main { job.onStage?(.detecting) }
+                    let t1 = DispatchTime.now()
+                    let (code, source) = detectFileLanguage(url: job.url, duration: reader.duration, fallback: job.fallbackLanguage)
+                    lang = code
+                    let took = Double(DispatchTime.now().uptimeNanoseconds - t1.uptimeNanoseconds) / 1e9
+                    AppLog.i("file transcription: language \(code) (\(source)), detection took \(String(format: "%.2f", took)) s")
+                    main { job.onLanguage?(code, source) }
+                }
                 if job.isCancelled { result = .cancelled }
                 else if !engine.hasModel(lang) { result = .failed(T.Strings.tfErrNoModel) }
                 else {
@@ -54,6 +84,7 @@ extension Controller {
                     let (lt, lerr) = engine.load(lang)
                     if lt == nil { AppLog.e("file transcription: model failed to load: \(lerr)"); result = .failed(T.Strings.tfErrFailed) }
                     else {
+                        if job.language != nil { main { job.onLanguage?(lang, .chosen) } }
                         main { job.onStage?(.recognizing) }
                         var lastSent: UInt64 = 0
                         let ctx = StreamContext(
@@ -109,8 +140,14 @@ enum TranscribeSelfTest {
             }
             if w.mode == .result {
                 t.invalidate()
+                print("language list: \(w.languageTitles.joined(separator: ", "))")
                 for dark in [false, true] {
                     w.setDark(dark)
+                    w.selectFormat(.txt, timestamps: false)
+                    w.snapshot(to: dir + "/result-auto-\(dark ? "dark" : "light").png")
+                    let was = w.selectedLanguageIndex
+                    w.selectLanguage(at: w.languageTitles.count > 2 ? 2 : 0); w.snapshot(to: dir + "/result-other-language-\(dark ? "dark" : "light").png")
+                    w.selectLanguage(at: was)
                     for (f, ts, name) in [(TranscriptFormat.txt, false, "txt"), (.markdown, true, "markdown"), (.srt, false, "srt")] {
                         w.selectFormat(f, timestamps: ts); w.snapshot(to: dir + "/result-\(name)-\(dark ? "dark" : "light").png")
                     }
@@ -124,7 +161,9 @@ enum TranscribeSelfTest {
     /// DICTATOR_TEST_TRANSCRIBE=<файл> [DICTATOR_TEST_TRANSCRIBE_OUT=<каталог>] [DICTATOR_TEST_TRANSCRIBE_CANCEL_AT=<сек>]:
     /// расшифровывает файл тем же путём, что и окно, пишет все форматы в каталог, печатает время и память и выходит.
     static func run(path: String, outDir: String?, cancelAt: Double?, ctl: Controller) {
-        let job = FileJob(url: URL(fileURLWithPath: path), language: Settings.language)
+        let envLang = ProcessInfo.processInfo.environment["DICTATOR_TEST_TRANSCRIBE_LANG"]   // код языка или «auto»; без переменной — язык диктовки
+        let job = FileJob(url: URL(fileURLWithPath: path), language: envLang == nil ? Settings.language : (envLang == "auto" ? nil : envLang))
+        job.onLanguage = { l, src in print("language \(l) (\(src))"); fflush(stdout) }
         let t0 = Date()
         var dur = 0.0
         job.onDuration = { dur = $0; print("duration \(String(format: "%.1f", $0)) s"); fflush(stdout) }

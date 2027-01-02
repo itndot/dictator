@@ -205,6 +205,13 @@ enum T {
         static var tfFmtVtt: String { Loc.pick(ru: "Субтитры WebVTT (.vtt)", en: "WebVTT subtitles (.vtt)") }
         static var tfFmtJson: String { Loc.pick(ru: "JSON (.json)", en: "JSON (.json)") }
         static var tfTimestamps: String { Loc.pick(ru: "С таймкодами", en: "With timestamps") }
+        static var tfLangLabel: String { Loc.pick(ru: "Язык файла:", en: "File language:") }
+        static var tfLangAuto: String { Loc.pick(ru: "Авто", en: "Auto") }
+        static var tfLangAutoTip: String { Loc.pick(ru: "Авто выбирает среди языков, модели которых скачаны", en: "Auto picks among the languages whose models are downloaded") }
+        static var tfDetecting: String { Loc.pick(ru: "Определяю язык…", en: "Detecting the language…") }
+        static var tfLangDetected: String { Loc.pick(ru: "определён автоматически", en: "detected automatically") }
+        static var tfLangFallback: String { Loc.pick(ru: "язык диктовки, определить не удалось", en: "dictation language, couldn't detect") }
+        static var tfRedo: String { Loc.pick(ru: "Расшифровать заново", en: "Transcribe again") }
         static var tfCopy: String { Loc.pick(ru: "Скопировать", en: "Copy") }
         static var tfCopied: String { Loc.pick(ru: "Скопировано", en: "Copied") }
         static var tfSave: String { Loc.pick(ru: "Сохранить…", en: "Save…") }

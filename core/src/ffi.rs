@@ -76,6 +76,37 @@ impl DcEngine { pub(crate) fn engine_mut(&mut self) -> &mut Engine { &mut self.e
     }
 }
 
+// ---------- автоопределение языка файла ----------
+/// Сколько языков из реестра можно выбрать при автоопределении (модель скачана; варианты письма вроде ar-EG не считаются отдельно).
+#[no_mangle] pub unsafe extern "C" fn dc_engine_detect_candidates(e: *const DcEngine) -> usize { e.as_ref().map_or(0, |e| crate::langid::downloaded_languages(&e.e).len()) }
+/// Определяет язык по кускам звука (16 кГц mono f32): pieces[i] — lens[i] сэмплов. Среди скачанных моделей.
+/// Возвращает 1 — уверенный ответ (код в lang_out), 0 — ответа нет (мало речи, одна модель или уверенность ниже порога;
+/// если догадка есть, она всё равно в lang_out), -1 — ошибка (текст в err). p_out — вероятность (может быть NULL).
+#[no_mangle] pub unsafe extern "C" fn dc_engine_detect_language(e: *mut DcEngine, pieces: *const *const f32, lens: *const usize, n_pieces: usize,
+                                                                lang_out: *mut c_char, lang_len: usize, p_out: *mut f32, err: *mut c_char, err_len: usize) -> i32 {
+    let Some(e) = e.as_mut() else { put_err("нет движка", err, err_len); return -1 };
+    if lang_out.is_null() || lang_len == 0 { put_err("нет места для ответа", err, err_len); return -1 }
+    *lang_out = 0;
+    let mut v: Vec<&[f32]> = Vec::new();
+    for i in 0..n_pieces { if !pieces.is_null() && !lens.is_null() { let p = *pieces.add(i); if !p.is_null() { v.push(std::slice::from_raw_parts(p, *lens.add(i))); } } }
+    let cands = crate::langid::downloaded_languages(&e.e);
+    match crate::langid::detect_raw(&mut e.e, &v, &cands) {
+        Ok(Some(d)) => {
+            put_err(&d.lang, lang_out, lang_len);
+            if !p_out.is_null() { *p_out = d.p; }
+            (d.p >= crate::langid::MIN_CONFIDENCE) as i32
+        }
+        Ok(None) => { if !p_out.is_null() { *p_out = 0.0; } 0 }
+        Err(m) => { put_err(&m, err, err_len); -1 }
+    }
+}
+/// Куски файла длительностью duration секунд: записывает до max пар (начало, длина) в секундах в out[2*i], out[2*i+1]; возвращает число пар.
+#[no_mangle] pub unsafe extern "C" fn dc_detect_sample_ranges(duration: f64, out: *mut f64, max: usize) -> usize {
+    let r = crate::langid::sample_ranges(duration);
+    for (i, (s, l)) in r.iter().take(max).enumerate() { *out.add(2 * i) = *s; *out.add(2 * i + 1) = *l; }
+    r.len().min(max)
+}
+
 // ---------- захват ----------
 /// input_rate/channels — формат, в котором платформа отдаёт звук; max_seconds — лимит записи.
 #[no_mangle] pub extern "C" fn dc_capture_new(input_rate: f64, channels: u32, max_seconds: u32) -> *mut Capture {

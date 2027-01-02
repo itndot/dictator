@@ -17,7 +17,8 @@ final class FileAudioReader {
 
     private final class Box<T>: @unchecked Sendable { var value: T?; var error: Error? }
 
-    init(url: URL) throws {
+    /// `range` — читать только кусок файла (начало и длина в секундах); иначе весь файл.
+    init(url: URL, range: (start: Double, length: Double)? = nil) throws {
         let asset = AVURLAsset(url: url)
         let box = Box<([AVAssetTrack], Int, Double)>()
         let sem = DispatchSemaphore(value: 0)
@@ -44,6 +45,7 @@ final class FileAudioReader {
         output.alwaysCopiesSampleData = false
         guard reader.canAdd(output) else { throw FileAudioError.unreadable("cannot add output") }
         reader.add(output)
+        if let r = range { reader.timeRange = CMTimeRange(start: CMTime(seconds: r.start, preferredTimescale: 600), duration: CMTime(seconds: r.length, preferredTimescale: 600)) }
         guard reader.startReading() else { throw FileAudioError.unreadable(reader.error?.localizedDescription ?? "startReading failed") }
     }
 

@@ -33,7 +33,7 @@ A small window shows progress (with Cancel), then the text. Pick a format, **Cop
 - **SRT** and **WebVTT** subtitles — one cue per phrase, at most two lines of about 42 characters;
 - **JSON** — `{file, duration_sec, language, segments: [{start, end, text}]}`.
 
-The language is the one currently selected for dictation (the model is downloaded if needed via the language menu), and the punctuation menu applies to the result too. While a file is being transcribed, the dictation hotkey politely refuses (one model, one queue); it works again when the transcription ends or is cancelled. On the author's M1 Max a 23-minute recording took about 22 seconds.
+The window has a **File language** list: **Auto** (the default) or any language whose model is already downloaded. Auto listens to a few short pieces from different places of the file (about a tenth of a second) and picks among the downloaded languages only; if it is not sure, or only one model is downloaded, it uses your dictation language and says so under the file name. Choosing a language for a file never changes the dictation language, and you can pick another one afterwards and transcribe the same file again. The punctuation menu applies to the result too. While a file is being transcribed, the dictation hotkey politely refuses (one model, one queue); it works again when the transcription ends or is cancelled. On the author's M1 Max a 23-minute recording took about 22 seconds.
 
 ## Numbers (with caveats)
 Measured by the author on an M1 Max with 8 threads, the bundled Russian/English model:
