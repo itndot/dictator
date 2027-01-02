@@ -1,0 +1,62 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Кадр демо-анимации Dictator. Состояние целиком определяется временем: demo.html?t=<мс>&ui=en|ru&mode=multi|single.
+     Кадры снимает scripts/make-demo.py (headless Chrome) и собирает в GIF. -->
+<style>
+:root{--bg:#121318;--line:rgba(255,255,255,.1);--text:#f4efe6;--muted:#a8abb4;--rec:#ff5a47;--c1:#ff6b52;--c2:#ffb06a}
+*{box-sizing:border-box}
+html,body{margin:0;width:760px;height:380px;overflow:hidden;background:var(--bg);color:var(--text);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,"Hiragino Sans",sans-serif}
+body{display:flex;align-items:center;justify-content:center;background:radial-gradient(70% 80% at 70% 0%,rgba(255,107,82,.14),transparent 70%),var(--bg)}
+.stage{width:700px;height:330px;background:linear-gradient(180deg,#1b1c22,#15161b);border:1px solid var(--line);border-radius:22px;padding:22px 26px;box-shadow:0 24px 60px rgba(0,0,0,.5);position:relative}
+.top{display:flex;align-items:center;gap:7px;height:24px;margin-bottom:16px}
+.top i{width:10px;height:10px;border-radius:50%;background:#2c2d34}
+.lng{margin-left:auto;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:3px 11px}
+.field{height:112px;background:#0f1014;border:1px solid var(--line);border-radius:14px;padding:18px 22px;font-size:28px;line-height:1.35;color:var(--text);overflow:hidden}
+.cur{display:inline-block;width:2px;height:1.05em;background:var(--c2);vertical-align:-.16em;margin-left:1px}
+.pill{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);width:196px;height:52px;border-radius:17px;background:rgba(18,19,24,.9);border:1px solid rgba(255,255,255,.13);box-shadow:0 -4px 24px rgba(0,0,0,.35),0 0 40px rgba(255,107,82,.1);display:flex;align-items:center;justify-content:center;gap:9px}
+.rd{width:7px;height:7px;border-radius:50%;background:var(--rec)}
+.wave{display:flex;align-items:center;gap:4px;height:28px}
+.wave i{display:block;width:3px;height:28px;border-radius:2px;background:linear-gradient(to top,var(--c1),var(--c2))}
+.lbl{font-size:15px;font-weight:500}
+</style></head>
+<body>
+<div class="stage" id="stage">
+  <div class="top"><i></i><i></i><i></i><span class="lng" id="lng"></span></div>
+  <div class="field" id="field"><span id="txt"></span><span class="cur" id="cur"></span></div>
+  <div class="pill" id="pill"><span class="rd" id="rd"></span><span class="wave" id="wave"></span><span class="lbl" id="lbl"></span></div>
+</div>
+<script>
+var Q=new URLSearchParams(location.search),T=+(Q.get('t')||0),UI=Q.get('ui')||'en',MODE=Q.get('mode')||'multi';
+var ALL={en:['English',"Let's catch up after lunch."],ru:['Русский','Давай созвонимся после обеда.'],de:['Deutsch','Die Präsentation ist morgen früh fertig.'],
+  fr:['Français',"Je t'envoie le dossier avant la réunion de demain."],es:['Español','Mañana te mando el informe por correo.'],ja:['日本語','明日の会議は午後三時に始まります。']};
+var ORDER={multi:{en:['en','ru','de','fr','es','ja'],ru:['ru','de','fr','es','ja','en']}};
+var SINGLE={en:[['English',"Let's catch up after lunch."],['English','Send me the contract by Friday, please.'],['English',"We're going over the release tomorrow at ten."]],
+  ru:[['Русский','Давай созвонимся после обеда.'],['Русский','Скинь, пожалуйста, договор до пятницы.'],['Русский','Завтра в десять разбираем релиз.']]};
+var ST={en:['Processing…','Inserted'],ru:['Разбираю…','Вставлено']}[UI];
+var LC={'English':'en','Русский':'ru','Deutsch':'de','Français':'fr','Español':'es','日本語':'ja'};
+var list=MODE==='multi'?ORDER.multi[UI].map(function(k){return ALL[k]}):SINGLE[UI];
+var LISTEN=1500,PROC=600,PERCHAR=36,HOLD=1100,FADE=300,CHIP=250;
+function dur(p){return LISTEN+PROC+p[1].length*PERCHAR+HOLD+FADE}
+var total=list.reduce(function(a,p){return a+dur(p)},0);
+window.TOTAL=total;document.documentElement.setAttribute('data-total',total);
+var t=T%total,i=0;while(t>=dur(list[i])){t-=dur(list[i]);i++}
+var p=list[i],txt='',phase='listen',fieldOp=1;
+document.getElementById('lng').textContent=p[0];document.documentElement.lang=LC[p[0]];
+// чип языка: плавное появление в начале каждой фразы
+document.getElementById('lng').style.opacity=Math.min(1,t/CHIP);
+var w=document.getElementById('wave');for(var k=0;k<17;k++){w.appendChild(document.createElement('i'))}
+if(t<LISTEN){phase='listen'}else if(t<LISTEN+PROC){phase='proc'}else{phase='type';
+  var n=Math.min(p[1].length,Math.floor((t-LISTEN-PROC)/PERCHAR)+1);txt=p[1].slice(0,n);
+  var tail=t-(LISTEN+PROC+p[1].length*PERCHAR+HOLD);if(tail>0)fieldOp=Math.max(0,1-tail/FADE);
+  if(t>=LISTEN+PROC+p[1].length*PERCHAR) phase='done';}
+document.getElementById('txt').textContent=txt;document.getElementById('field').style.opacity=1;
+document.getElementById('txt').style.opacity=fieldOp;
+document.getElementById('cur').style.opacity=(Math.floor(t/550)%2===0)?1:0.15;
+var pill=document.getElementById('pill'),lbl=document.getElementById('lbl'),rd=document.getElementById('rd');
+if(phase==='listen'){lbl.style.display='none';
+  rd.style.opacity=0.55+0.45*Math.abs(Math.sin(t/1400*Math.PI));
+  [].forEach.call(w.children,function(b,j){var ph=t/1100*2*Math.PI*(j%3==0?1.22:j%4==0?.85:1)-j*0.62;b.style.transform='scaleY('+(0.2+0.8*Math.pow(Math.abs(Math.sin(ph/2)),1.2))+')'})}
+else{w.style.display='none';rd.style.display='none';lbl.textContent=phase==='proc'?ST[0]:ST[1];lbl.style.color=phase==='proc'?'#f4efe6':'#67d391';}
+// края фразы: плашка плавно появляется в начале и гаснет в конце вместе с полем — стык цикла бесшовный
+var po=Math.min(1,t/CHIP);if(t>=dur(p)-FADE)po=Math.min(po,1-(t-(dur(p)-FADE))/FADE);pill.style.opacity=po;
+</script></body></html>

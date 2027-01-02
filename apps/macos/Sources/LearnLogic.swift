@@ -52,3 +52,14 @@ func sideModifierEvent(code kc: Int, raw: UInt64, pendingCode: Int, pendingAgeNs
     if pendingCode == kc && pendingAgeNs <= sideModifierMaxHoldNs && raw & all == 0 { return .fire }
     return .reset
 }
+
+/// Что случилось к концу ожидания: до event tap не дошло ни одного события («ничего не нажал или система забрала клавишу»)
+/// либо события были, но подходящей клавиши не нашлось.
+enum LearnTimeout: Equatable { case noEvents, noSuitableKey }
+func learnTimeoutKind(sawAnyEvent: Bool) -> LearnTimeout { sawAnyEvent ? .noSuitableKey : .noEvents }
+
+/// Текст подсказки в плашке: «Нажми клавишу… · Esc — отмена · 7». secondsLeft == nil — события уже идут, отсчёт не показываем.
+func learnPromptText(secondsLeft: Int?, prompt: String) -> String {
+    guard let s = secondsLeft, s > 0 else { return prompt }
+    return "\(prompt) · \(s)"
+}

@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Dictator записывает твою речь для локального распознавания. Звук не покидает этот Mac.";
+"CFBundleDisplayName" = "Dictator";

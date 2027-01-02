@@ -1,26 +1,39 @@
 <p align="center"><img src="docs/media/icon.png" width="96" alt="Dictator icon"></p>
 <h1 align="center">Dictator</h1>
-<p align="center"><i>by it&amp;.</i></p>
+<p align="center">by <a href="https://itndot.ru"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/itand-dark.svg"><img src="docs/media/itand-light.svg" height="22" alt="it&amp;."></picture></a></p>
 <p align="center"><b>Local push-to-talk dictation for macOS.</b> Press a key, speak, press again — the text appears where your cursor is. Nothing leaves your Mac.</p>
 <p align="center">
-  <a href="https://dl.itndot.ru/dictator/Dictator.dmg"><b>⬇ Download for macOS</b></a> · <a href="https://dl.itndot.ru/dictator/">Website</a> · <a href="README.ru.md">Русский</a>
+  <a href="https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg"><b>⬇ Download for macOS</b></a> · <a href="https://dictator.itndot.com/">Website</a> · <a href="README.ru.md">Русский</a>
 </p>
 <p align="center">
   <img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue">
   <img alt="Platform: macOS 15+" src="https://img.shields.io/badge/platform-macOS%2015%2B-lightgrey">
 </p>
-<p align="center"><img src="docs/media/demo.gif" width="480" alt="The recording pill and text being inserted"></p>
+<p align="center"><img src="docs/media/demo-multi.gif" width="720" alt="Dictator listening, then typing a phrase in English, Russian, German, French, Spanish and Japanese in turn"></p>
 
 ## Why
 The built-in macOS dictation struggles with fast Russian speech mixed with English terms. Dictator runs the open [TinyASR](https://github.com/dkaraush/tinyasr) models (Telegram) fully on your Mac and pastes the result into whatever field has focus. It lives in the menu bar and, when idle, does nothing.
 
 ## What it does
+<p align="center"><img src="docs/media/demo-en.gif" width="560" alt="The recording pill with level waves, then the text being inserted"></p>
+
 - One hotkey: press → a small pill with live level waves appears at the bottom of the screen → speak → press again → the text is pasted into the active field.
 - Dozens of languages (38 models; Russian and English out of the box, dozens more on demand — downloaded when you pick them). One language is active at a time; there is no automatic language detection yet.
 - Punctuation, capitalisation and paragraphs come from the model.
 - Menu-bar menu: language, "Recent" dictations (last 10, kept in RAM only), spacing and sounds, launch at login, key assignment, update check.
 - Your clipboard is saved before pasting and restored afterwards; password fields are never pasted into (the text is copied instead).
 - Self-updating through [Sparkle](https://sparkle-project.org) and a "Collect report" button for bug reports (a zip with the log, no network).
+
+## Transcribe a file
+Menu bar → **Transcribe file…** (or drop a file into its window, or open it with Dictator from Finder). Anything macOS can read works — wav, mp3, m4a, aac, flac, mp4, mov, m4v and more; for video the audio track is used. Everything happens on your Mac, nothing is uploaded, and hours-long recordings are fine: the audio is decoded and recognised in a stream, cut at pauses, so memory does not grow with the length of the file.
+
+A small window shows progress (with Cancel), then the text. Pick a format, **Copy** or **Save…**:
+- **Text** (`.txt`) — paragraphs split at long pauses;
+- **Markdown** (`.md`) — file name, duration and date as a header, then paragraphs; optionally a `[mm:ss]` timestamp before each paragraph;
+- **SRT** and **WebVTT** subtitles — one cue per phrase, at most two lines of about 42 characters;
+- **JSON** — `{file, duration_sec, language, segments: [{start, end, text}]}`.
+
+The window has a **File language** list: **Auto** (the default) or any language whose model is already downloaded. Auto listens to a few short pieces from different places of the file (about a tenth of a second) and picks among the downloaded languages only; if it is not sure, or only one model is downloaded, it uses your dictation language and says so under the file name. Choosing a language for a file never changes the dictation language, and you can pick another one afterwards and transcribe the same file again. The punctuation menu applies to the result too. While a file is being transcribed, the dictation hotkey politely refuses (one model, one queue); it works again when the transcription ends or is cancelled. On the author's M1 Max a 23-minute recording took about 22 seconds.
 
 ## Numbers (with caveats)
 Measured by the author on an M1 Max with 8 threads, the bundled Russian/English model:
@@ -31,10 +44,22 @@ Measured by the author on an M1 Max with 8 threads, the bundled Russian/English 
 Your results will differ on other hardware. Intel Macs were not measured.
 
 ## Privacy
-Audio is processed in memory and never written to disk. The log never contains recognised text, clipboard contents or letter/digit key codes. The network is used only for (1) the once-a-day update check and (2) downloading a model for a language you select, from a pinned tinyasr commit, size- and hash-verified.
+Audio is processed in memory and never written to disk (a file you transcribe is only read, and a result is written only where you choose to save it). The log never contains recognised text, clipboard contents or letter/digit key codes. The network is used only for (1) the once-a-day update check and (2) downloading a model for a language you select, from a pinned tinyasr commit, size- and hash-verified.
+
+## Platforms
+
+| Platform | Status | Download |
+|---|---|---|
+| macOS 15+ (Apple Silicon) | stable | [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg) · `brew install --cask itndot/tap/dictator` |
+| Windows 10/11 x64 | **beta** | [Setup](<https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-windows-x64-setup.exe>) · [zip](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-windows-x64.zip) |
+| Linux, X11 | **beta** | x86_64: [AppImage](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-x86_64.AppImage) · [.deb](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-x86_64.deb); arm64: [AppImage](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-aarch64.AppImage) · [.deb](https://github.com/itndot/dictator/releases/download/desktop-v0.4.3-beta.1/Dictator-linux-aarch64.deb) |
+| Linux, Wayland | experimental | same packages, not tested |
+
+The Windows and Linux builds are covered by automated tests but have not been tried on real machines yet, have no auto-update, and the Windows installer is unsigned (SmartScreen will warn). [Release notes](https://github.com/itndot/dictator/releases/tag/desktop-v0.4.3-beta.1) · [report problems](https://github.com/itndot/dictator/issues).
 
 ## Install
-1. Download [Dictator.dmg](https://dl.itndot.ru/dictator/Dictator.dmg), drag Dictator to Applications. It is signed and notarised by Apple.
+1. Download [Dictator.dmg](https://github.com/itndot/dictator/releases/latest/download/Dictator.dmg), drag Dictator to Applications. It is signed and notarised by Apple.
+   Or with Homebrew: `brew install --cask itndot/tap/dictator`
 2. On first launch grant **Microphone** and **Accessibility** (to see the hotkey and paste text).
 3. Pick your key (below) and start talking.
 
@@ -49,10 +74,10 @@ Plain letters, digits, Space, Return, Tab and Delete are rejected on purpose. �
 
 ## Honest limitations
 - macOS 15 or newer. Apple Silicon is what it is built and tested on; a universal (Intel) build is produced but has not been tested on Intel hardware.
-- Recognition happens once, after you stop (no live preview). Recordings are limited to 15 minutes.
+- Dictation recognises once, after you stop (no live preview), and a dictation is limited to 15 minutes. The limit applies to live dictation only: **Transcribe file…** handles recordings of any length.
 - The models are good, not perfect: IT jargon and proper names can be mangled.
 - Needs Accessibility to catch the hotkey and paste. Pasting is a simulated ⌘V.
-- Windows and Linux ports are **not** implemented; only the groundwork exists (see below).
+- Windows and Linux ports are in beta (see Platforms above).
 
 ## Build from source
 Requirements: macOS 15+, Xcode command-line tools (Swift), Rust via [rustup](https://rustup.rs), Python 3.
@@ -83,4 +108,4 @@ An ad-hoc signature changes with every build, so macOS asks for Microphone/Acces
 Dictator is licensed under the **GNU GPL v3** — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
-Made by it&amp;.
+Made by <a href="https://itndot.ru"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/itand-dark.svg"><img src="docs/media/itand-light.svg" height="22" alt="it&amp;."></picture></a>

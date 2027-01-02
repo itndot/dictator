@@ -20,7 +20,7 @@ final class AudioCapture {
         let eng = AVAudioEngine()
         let input = eng.inputNode
         let fmt = input.outputFormat(forBus: 0)
-        guard fmt.sampleRate > 0, fmt.channelCount > 0 else { throw AudioError(msg: "нет входного устройства") }
+        guard fmt.sampleRate > 0, fmt.channelCount > 0 else { throw AudioError(msg: "no input device") }
         let c = dc_capture_new(fmt.sampleRate, fmt.channelCount, UInt32(maxSeconds))!
         cap = c
         let chCount = fmt.channelCount
@@ -34,7 +34,7 @@ final class AudioCapture {
             }
         }
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: eng, queue: .main) { [weak self] _ in
-            AppLog.w("аудио: конфигурация устройства изменилась")
+            AppLog.w("audio: device configuration changed")
             self?.onConfigChange?()
         }
         eng.prepare()

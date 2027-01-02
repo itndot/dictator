@@ -91,6 +91,37 @@ const char *dc_machine_text(const DcMachine *m); /* текст последне�
 size_t dc_recents_count(const DcMachine *m);
 const char *dc_recents_get(DcMachine *m, size_t i);
 void dc_recents_clear(DcMachine *m);
+
+/* знаки препинания: пост-обработка итогового текста. bits: 1 точка в конце, 2 точки между предложениями, 4 запятые,
+ * 8 ?/!, 16 тире и двоеточия, 32 заглавная в начале; 63 — «как распознано». Указатель действителен до следующего вызова на этом потоке. */
+const char *dc_punct_apply(const char *text, uint32_t bits, const char *lang);
+/* автоопределение языка файла среди языков со скачанной моделью (tinylid из бандла, без сети).
+ * dc_detect_sample_ranges: какие куски файла длительностью duration с взять (пары начало/длина в out, до max пар; возвращает число пар).
+ * dc_engine_detect_language: pieces[i] — lens[i] сэмплов (16 кГц mono float). 1 — уверенный ответ в lang_out; 0 — ответа нет
+ * (мало речи, скачана одна модель, низкая уверенность; догадка, если есть, тоже в lang_out); -1 — ошибка (err). p_out — вероятность 0..1 (или NULL).
+ * Вызывать на фоновом потоке, не одновременно с другими вызовами на том же движке. */
+size_t dc_engine_detect_candidates(const DcEngine *e);
+size_t dc_detect_sample_ranges(double duration, double *out, size_t max);
+int32_t dc_engine_detect_language(DcEngine *e, const float *const *pieces, const size_t *lens, size_t n_pieces, char *lang_out, size_t lang_len, float *p_out, char *err, size_t err_len);
+/* расшифровка файла: длинный звук целиком (минуты и часы), потоком; обычную диктовку эти функции не затрагивают.
+ * dc_transcribe_stream вызывают на фоновом потоке, не одновременно с другими вызовами на том же движке. */
+typedef struct DcTranscript DcTranscript;
+/* записать в buf до cap сэмплов (16 кГц, mono, float) и вернуть их число; 0 — конец файла; <0 — ошибка */
+typedef int64_t (*DcReadFn)(void *user, float *buf, size_t cap);
+/* pos_sec — сколько секунд звука уже разобрано; ненулевой результат — отмена */
+typedef int32_t (*DcProgressFn)(void *user, double pos_sec);
+/* 0 — готово (*out освободить dc_transcript_free), 1 — отменено, -1 — ошибка (текст в err) */
+int32_t dc_transcribe_stream(DcEngine *e, const char *lang, DcReadFn read, DcProgressFn progress, void *user, DcTranscript **out, char *err, size_t err_len);
+void dc_transcript_free(DcTranscript *t);
+/* знаки препинания (маска как у dc_punct_apply) применяются к сегментам; можно вызывать повторно */
+void dc_transcript_set_punct(DcTranscript *t, uint32_t bits, const char *lang);
+size_t dc_transcript_count(const DcTranscript *t);
+const char *dc_transcript_segment(DcTranscript *t, size_t i, double *start, double *end);   /* до следующего вызова на объекте */
+double dc_transcript_duration(const DcTranscript *t);
+const char *dc_transcript_language(const DcTranscript *t);
+/* fmt: 0 txt, 1 markdown, 2 srt, 3 vtt, 4 json. timestamps — [mm:ss] у абзацев markdown, ui_ru — подписи заголовка по-русски.
+ * Указатель действителен до следующего вызова на этом объекте; NULL — неизвестный формат. */
+const char *dc_transcript_format(DcTranscript *t, int32_t fmt, const char *file, const char *date, int32_t timestamps, int32_t ui_ru);
 #ifdef __cplusplus
 }
 #endif

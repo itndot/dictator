@@ -13,22 +13,22 @@ enum Report {
         let models = ((try? FileManager.default.contentsOfDirectory(atPath: Settings.modelsDir.path)) ?? []).filter { $0.hasSuffix(".tzf") }.sorted()
         let bundled = Bundle.main.resourceURL.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.appendingPathComponent("models").path) }?.filter { $0.hasSuffix(".tzf") }.sorted() ?? []
         return """
-        Dictator — отчёт
-        Дата: \(Date())
-        Версия: \(i["CFBundleShortVersionString"] ?? "?") (build \(i["CFBundleVersion"] ?? "?")), \(Bundle.main.bundleIdentifier ?? "?")
+        Dictator — report
+        Date: \(Date())
+        Version: \(i["CFBundleShortVersionString"] ?? "?") (build \(i["CFBundleVersion"] ?? "?")), \(Bundle.main.bundleIdentifier ?? "?")
         macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)
-        Мак: \(hwModel())
-        Язык системы: \(Locale.preferredLanguages.prefix(3).joined(separator: ", "))
-        Разрешения: Универсальный доступ=\(p.ax), Микрофон=\(p.mic), Мониторинг ввода=\(p.listen), event tap работает=\(p.tap)
-        Защищённый ввод: \(secure ?? "выключен")
-        Хоткей: keycode=\(Settings.hotkeyCode), mods=0x\(String(Settings.hotkeyMods, radix: 16)), aux=\(Settings.auxKeyCode) (\(KeyNames.describeCurrent()))
-        Язык диктовки: \(Settings.language)
-        Автозапуск: \(loginStatus)
-        Модели в Application Support: \(models.isEmpty ? "нет" : models.joined(separator: ", "))
-        Модели в бандле: \(bundled.isEmpty ? "нет" : bundled.joined(separator: ", "))
-        Последняя ошибка: \(AppLog.shared.lastError ?? "нет")
+        Mac: \(hwModel())
+        System language: \(Locale.preferredLanguages.prefix(3).joined(separator: ", "))
+        Permissions: Accessibility=\(p.ax), Microphone=\(p.mic), Input Monitoring=\(p.listen), event tap running=\(p.tap)
+        Secure input: \(secure ?? "off")
+        Hotkey: keycode=\(Settings.hotkeyCode), mods=0x\(String(Settings.hotkeyMods, radix: 16)), aux=\(Settings.auxKeyCode) (\(KeyNames.describeCurrent()))
+        Dictation language: \(Settings.language)
+        Login item: \(loginStatus)
+        Models in Application Support: \(models.isEmpty ? "none" : models.joined(separator: ", "))
+        Models in the bundle: \(bundled.isEmpty ? "none" : bundled.joined(separator: ", "))
+        Last error: \(AppLog.shared.lastError ?? "none")
 
-        В отчёте нет текста диктовки и содержимого буфера обмена.
+        This report contains no dictated text and no clipboard contents.
         """
     }
 
@@ -46,14 +46,14 @@ enum Report {
             for (src, name) in [(AppLog.shared.url, "dictator.log"), (AppLog.shared.oldURL, "dictator.log.1")] where fm.fileExists(atPath: src.path) {
                 try fm.copyItem(at: src, to: stage.appendingPathComponent(name))
             }
-        } catch { AppLog.e("отчёт: подготовка не удалась: \(error.localizedDescription)"); return nil }
+        } catch { AppLog.e("report: preparation failed: \(error.localizedDescription)"); return nil }
         let df = DateFormatter(); df.dateFormat = "yyyy-MM-dd"
-        var zip = outDir.appendingPathComponent("Dictator-отчёт-\(df.string(from: Date())).zip")
-        if fm.fileExists(atPath: zip.path) { df.dateFormat = "yyyy-MM-dd-HHmmss"; zip = outDir.appendingPathComponent("Dictator-отчёт-\(df.string(from: Date())).zip") }
+        var zip = outDir.appendingPathComponent("Dictator-report-\(df.string(from: Date())).zip")
+        if fm.fileExists(atPath: zip.path) { df.dateFormat = "yyyy-MM-dd-HHmmss"; zip = outDir.appendingPathComponent("Dictator-report-\(df.string(from: Date())).zip") }
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
         p.arguments = ["-q", "-j", zip.path] + ((try? fm.contentsOfDirectory(atPath: stage.path)) ?? []).map { stage.appendingPathComponent($0).path }
-        do { try p.run(); p.waitUntilExit() } catch { AppLog.e("отчёт: zip не запустился: \(error.localizedDescription)"); return nil }
-        guard p.terminationStatus == 0 else { AppLog.e("отчёт: zip завершился с кодом \(p.terminationStatus)"); return nil }
+        do { try p.run(); p.waitUntilExit() } catch { AppLog.e("report: zip failed to start: \(error.localizedDescription)"); return nil }
+        guard p.terminationStatus == 0 else { AppLog.e("report: zip exited with code \(p.terminationStatus)"); return nil }
         return zip
     }
 }

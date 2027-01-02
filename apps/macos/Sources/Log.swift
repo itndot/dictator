@@ -1,6 +1,6 @@
 import Foundation
 
-/// Единый лог приложения: ~/Library/Logs/Dictator/dictator.log (+ dictator.log.1). Ротация по размеру, итого ≤ 2×limit (1 МБ при 512 КБ).
+/// Единый лог приложения: ~/Library/Logs/Dictator/dictator.log (+ dictator.log.1). Ротация по размеру, итого ≤ 2×limit (1 MB при 512 КБ).
 /// Запись только по событию (никаких таймеров), последовательная очередь. Никогда не пишем: распознанный текст, буфер обмена, коды буквенных/цифровых клавиш, имена окон.
 final class AppLog: @unchecked Sendable {
     static let limitBytes = 512 * 1024

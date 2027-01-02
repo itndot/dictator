@@ -2,8 +2,12 @@
 pub mod capture;
 pub mod engine;
 pub mod ffi;
+pub mod langid;
+pub mod longform;
 pub mod machine;
+pub mod punct;
 pub mod registry;
+pub mod transcript;
 #[cfg(feature = "streaming")]
 pub mod intent;
 #[cfg(feature = "streaming")]

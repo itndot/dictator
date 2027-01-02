@@ -5,7 +5,8 @@ use crate::capture::Capture;
 use crate::engine::Engine;
 use crate::machine::*;
 use crate::registry;
-use std::ffi::{c_char, CStr, CString};
+use crate::transcript::Segment;
+use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::OnceLock;
 
 unsafe fn cstr<'a>(p: *const c_char) -> &'a str {
@@ -73,6 +74,37 @@ impl DcEngine { pub(crate) fn engine_mut(&mut self) -> &mut Engine { &mut self.e
         Ok(t) => { e.out = CString::new(t.replace('\0', "")).unwrap_or_default(); e.out.as_ptr() }
         Err(m) => { put_err(&m, err, err_len); std::ptr::null() }
     }
+}
+
+// ---------- автоопределение языка файла ----------
+/// Сколько языков из реестра можно выбрать при автоопределении (модель скачана; варианты письма вроде ar-EG не считаются отдельно).
+#[no_mangle] pub unsafe extern "C" fn dc_engine_detect_candidates(e: *const DcEngine) -> usize { e.as_ref().map_or(0, |e| crate::langid::downloaded_languages(&e.e).len()) }
+/// Определяет язык по кускам звука (16 кГц mono f32): pieces[i] — lens[i] сэмплов. Среди скачанных моделей.
+/// Возвращает 1 — уверенный ответ (код в lang_out), 0 — ответа нет (мало речи, одна модель или уверенность ниже порога;
+/// если догадка есть, она всё равно в lang_out), -1 — ошибка (текст в err). p_out — вероятность (может быть NULL).
+#[no_mangle] pub unsafe extern "C" fn dc_engine_detect_language(e: *mut DcEngine, pieces: *const *const f32, lens: *const usize, n_pieces: usize,
+                                                                lang_out: *mut c_char, lang_len: usize, p_out: *mut f32, err: *mut c_char, err_len: usize) -> i32 {
+    let Some(e) = e.as_mut() else { put_err("нет движка", err, err_len); return -1 };
+    if lang_out.is_null() || lang_len == 0 { put_err("нет места для ответа", err, err_len); return -1 }
+    *lang_out = 0;
+    let mut v: Vec<&[f32]> = Vec::new();
+    for i in 0..n_pieces { if !pieces.is_null() && !lens.is_null() { let p = *pieces.add(i); if !p.is_null() { v.push(std::slice::from_raw_parts(p, *lens.add(i))); } } }
+    let cands = crate::langid::downloaded_languages(&e.e);
+    match crate::langid::detect_raw(&mut e.e, &v, &cands) {
+        Ok(Some(d)) => {
+            put_err(&d.lang, lang_out, lang_len);
+            if !p_out.is_null() { *p_out = d.p; }
+            (d.p >= crate::langid::MIN_CONFIDENCE) as i32
+        }
+        Ok(None) => { if !p_out.is_null() { *p_out = 0.0; } 0 }
+        Err(m) => { put_err(&m, err, err_len); -1 }
+    }
+}
+/// Куски файла длительностью duration секунд: записывает до max пар (начало, длина) в секундах в out[2*i], out[2*i+1]; возвращает число пар.
+#[no_mangle] pub unsafe extern "C" fn dc_detect_sample_ranges(duration: f64, out: *mut f64, max: usize) -> usize {
+    let r = crate::langid::sample_ranges(duration);
+    for (i, (s, l)) in r.iter().take(max).enumerate() { *out.add(2 * i) = *s; *out.add(2 * i + 1) = *l; }
+    r.len().min(max)
 }
 
 // ---------- захват ----------
@@ -149,3 +181,96 @@ pub struct DcCommand { pub kind: i32, pub arg: i32, pub arg2: i32 }
     match m.m.recents().get(i) { Some(t) => { m.recent = CString::new(t.replace('\0', "")).unwrap_or_default(); m.recent.as_ptr() } None => std::ptr::null() }
 }
 #[no_mangle] pub unsafe extern "C" fn dc_recents_clear(m: *mut DcMachine) { if let Some(m) = m.as_mut() { m.m.clear_recents(); } }
+
+// ---------- знаки препинания ----------
+thread_local! { static PUNCT_OUT: std::cell::RefCell<CString> = std::cell::RefCell::new(CString::default()); }
+/// Применяет настройки знаков препинания к итоговому тексту (бит-маска `PunctOptions::BIT_*`, 63 — «как распознано»).
+/// Указатель действителен до следующего вызова на том же потоке.
+#[no_mangle] pub unsafe extern "C" fn dc_punct_apply(text: *const c_char, bits: u32, lang: *const c_char) -> *const c_char {
+    let r = crate::punct::apply(cstr(text), &crate::punct::PunctOptions::from_bits(bits), cstr(lang));
+    PUNCT_OUT.with(|o| { *o.borrow_mut() = CString::new(r.replace('\0', "")).unwrap_or_default(); o.borrow().as_ptr() })
+}
+
+// ---------- расшифровка файла ----------
+/// Расшифровка файла: результат (сегменты со временем) и форматирование. Обычная диктовка этих функций не использует.
+pub struct DcTranscript { raw: Vec<Segment>, view: Vec<Segment>, language: String, duration: f64, out: CString, seg_text: CString, lang_c: CString }
+impl DcTranscript {
+    fn new(raw: Vec<Segment>, language: String, duration: f64) -> DcTranscript {
+        DcTranscript { view: raw.clone(), raw, lang_c: CString::new(language.clone()).unwrap_or_default(), language, duration, out: CString::default(), seg_text: CString::default() }
+    }
+}
+/// Читает звук: записывает в buf до cap сэмплов (16 кГц, mono, f32) и возвращает их число; 0 — конец файла; <0 — ошибка.
+pub type DcReadFn = unsafe extern "C" fn(user: *mut c_void, buf: *mut f32, cap: usize) -> i64;
+/// Вызывается регулярно: pos_sec — сколько секунд звука уже разобрано. Ненулевой результат — отмена.
+pub type DcProgressFn = unsafe extern "C" fn(user: *mut c_void, pos_sec: f64) -> i32;
+
+/// Распознаёт поток звука целиком (минуты и часы), режа по паузам. Вызывать на фоновом потоке, не одновременно с другими
+/// вызовами на этом движке. 0 — готово (*out — результат, освободить dc_transcript_free), 1 — отменено, -1 — ошибка (текст в err).
+#[no_mangle] pub unsafe extern "C" fn dc_transcribe_stream(e: *mut DcEngine, lang: *const c_char, read: DcReadFn, progress: Option<DcProgressFn>, user: *mut c_void,
+                                                           out: *mut *mut DcTranscript, err: *mut c_char, err_len: usize) -> i32 {
+    let Some(e) = e.as_mut() else { put_err("нет движка", err, err_len); return -1 };
+    if out.is_null() { put_err("нет места для результата", err, err_len); return -1 }
+    *out = std::ptr::null_mut();
+    let mut rd = |b: &mut [f32]| -> Result<usize, String> {
+        let n = read(user, b.as_mut_ptr(), b.len());
+        if n < 0 { Err("ошибка чтения звука".to_string()) } else { Ok(n as usize) }
+    };
+    let mut pr = |p: f64| -> bool { progress.is_none_or(|f| f(user, p) == 0) };
+    match crate::longform::transcribe_stream(e.engine_mut(), cstr(lang), &mut rd, &mut pr) {
+        Ok(Some(t)) => { *out = Box::into_raw(Box::new(DcTranscript::new(t.segments, t.language, t.duration_sec))); 0 }
+        Ok(None) => 1,
+        Err(m) => { put_err(&m, err, err_len); -1 }
+    }
+}
+#[no_mangle] pub unsafe extern "C" fn dc_transcript_free(t: *mut DcTranscript) { if !t.is_null() { drop(Box::from_raw(t)); } }
+/// Применяет знаки препинания (маска как у dc_punct_apply) к сегментам; можно вызывать повторно с другой маской.
+#[no_mangle] pub unsafe extern "C" fn dc_transcript_set_punct(t: *mut DcTranscript, bits: u32, lang: *const c_char) {
+    if let Some(t) = t.as_mut() { t.view = crate::transcript::apply_punct(&t.raw, &crate::punct::PunctOptions::from_bits(bits), cstr(lang)); }
+}
+#[no_mangle] pub unsafe extern "C" fn dc_transcript_count(t: *const DcTranscript) -> usize { t.as_ref().map_or(0, |t| t.view.len()) }
+/// Сегмент i: текст (до следующего вызова на этом объекте), время — в start/end (секунды).
+#[no_mangle] pub unsafe extern "C" fn dc_transcript_segment(t: *mut DcTranscript, i: usize, start: *mut f64, end: *mut f64) -> *const c_char {
+    let Some(t) = t.as_mut() else { return std::ptr::null() };
+    let Some(s) = t.view.get(i) else { return std::ptr::null() };
+    if !start.is_null() { *start = s.start; }
+    if !end.is_null() { *end = s.end; }
+    t.seg_text = CString::new(s.text.replace('\0', "")).unwrap_or_default();
+    t.seg_text.as_ptr()
+}
+#[no_mangle] pub unsafe extern "C" fn dc_transcript_duration(t: *const DcTranscript) -> f64 { t.as_ref().map_or(0.0, |t| t.duration) }
+#[no_mangle] pub unsafe extern "C" fn dc_transcript_language(t: *const DcTranscript) -> *const c_char { t.as_ref().map_or(std::ptr::null(), |t| t.lang_c.as_ptr()) }
+/// Текст результата в формате: 0 txt, 1 markdown, 2 srt, 3 vtt, 4 json. file — имя исходного файла, date — дата для заголовка markdown,
+/// timestamps — `[mm:ss]` у абзацев markdown, ui_ru — подписи заголовка по-русски. Указатель действителен до следующего вызова на этом объекте.
+#[no_mangle] pub unsafe extern "C" fn dc_transcript_format(t: *mut DcTranscript, fmt: i32, file: *const c_char, date: *const c_char, timestamps: i32, ui_ru: i32) -> *const c_char {
+    let Some(t) = t.as_mut() else { return std::ptr::null() };
+    let Some(f) = crate::transcript::Format::from_index(fmt) else { return std::ptr::null() };
+    let o = crate::transcript::FormatOptions { file_name: cstr(file), duration_sec: t.duration, language: &t.language, date: cstr(date), timestamps: timestamps != 0, ui_ru: ui_ru != 0 };
+    let s = crate::transcript::format(&t.view, f, &o);
+    t.out = CString::new(s.replace('\0', "")).unwrap_or_default();
+    t.out.as_ptr()
+}
+
+#[cfg(test)]
+mod transcript_ffi_tests {
+    use super::*;
+    #[test]
+    fn formats_through_the_c_api() {
+        let raw = vec![Segment { start: 0.5, end: 2.0, text: "Привет, мир.".into(), para: false }, Segment { start: 3.0, end: 4.0, text: "Пока.".into(), para: false }];
+        let t = Box::into_raw(Box::new(DcTranscript::new(raw, "ru".into(), 4.0)));
+        unsafe {
+            assert_eq!(dc_transcript_count(t), 2);
+            let (mut a, mut b) = (0.0, 0.0);
+            assert_eq!(CStr::from_ptr(dc_transcript_segment(t, 1, &mut a, &mut b)).to_str().unwrap(), "Пока.");
+            assert_eq!((a, b), (3.0, 4.0));
+            assert!(dc_transcript_segment(t, 2, &mut a, &mut b).is_null());
+            let file = CString::new("a.wav").unwrap(); let date = CString::new("2027-01-01").unwrap();
+            let j = CStr::from_ptr(dc_transcript_format(t, 4, file.as_ptr(), date.as_ptr(), 0, 1)).to_str().unwrap().to_string();
+            assert!(j.contains("\"language\": \"ru\"") && j.contains("\"text\": \"Привет, мир.\""));
+            assert!(dc_transcript_format(t, 9, file.as_ptr(), date.as_ptr(), 0, 1).is_null());
+            dc_transcript_set_punct(t, 0, c"ru".as_ptr());
+            let s = CStr::from_ptr(dc_transcript_format(t, 0, file.as_ptr(), date.as_ptr(), 0, 1)).to_str().unwrap();
+            assert_eq!(s, "привет мир. Пока\n".replace("мир.", "мир"));
+            dc_transcript_free(t);
+        }
+    }
+}

@@ -4,6 +4,7 @@ import AppKit
 var failures = 0
 func check(_ c: Bool, _ m: String) { if c { print("PASS \(m)") } else { print("FAIL \(m)"); failures += 1 } }
 
+Loc.current = .ru
 check(secureInputDisplay(enabled: false, holderName: "Terminal") == nil, "secure: выключен → нет индикатора")
 let sa = secureInputDisplay(enabled: true, holderName: "Терминал")
 check(sa?.title == "Клавиши заблокированы: защищённый ввод в программе «Терминал»" && sa?.dimIcon == true && sa?.hint.contains("вернутся сами") == true, "secure: с именем")
@@ -90,4 +91,57 @@ check(T.Wave.bars == 17 && T.Overlay.height == 48, "tokens: generated constants"
 check(KeyNames.describe(code: 97, mods: 0) == "F6", "keynames: F6")
 check(KeyNames.describe(code: 49, mods: Int(CGEventFlags.maskControl.rawValue | CGEventFlags.maskAlternate.rawValue)) == "⌃⌥Space", "keynames: ⌃⌥Space")
 pb.releaseGlobally()
-print(failures == 0 ? "ALL TESTS PASSED" : "\(failures) FAILED"); exit(failures == 0 ? 0 : 1)
+
+// ---- Ожидание клавиши: таймаут и подсказка ----
+check(learnTimeoutKind(sawAnyEvent: false) == .noEvents && learnTimeoutKind(sawAnyEvent: true) == .noSuitableKey, "learn: таймаут — нет событий / нет подходящей клавиши")
+check(learnPromptText(secondsLeft: 7, prompt: "Нажми") == "Нажми · 7" && learnPromptText(secondsLeft: nil, prompt: "Нажми") == "Нажми" && learnPromptText(secondsLeft: 0, prompt: "Нажми") == "Нажми", "learn: подсказка с отсчётом")
+Loc.current = .ru
+check(T.Strings.learnFailText.contains("{key}") && T.Strings.learnFailText.contains("осталась прежней"), "learn: текст ошибки называет текущую клавишу")
+Loc.current = .en
+check(T.Strings.learnFailText.contains("{key}") && T.Strings.learnFailText.contains("unchanged"), "learn: текст ошибки (en)")
+Loc.current = .ru
+
+// ---- Знаки препинания: режимы и галочки ----
+check(punctMode(bits: 63) == .asRecognized && punctMode(bits: 62) == .noFinalPeriod && punctMode(bits: 0) == .none && punctMode(bits: 61) == .custom, "punct: режим по маске")
+check(punctBits(for: .noFinalPeriod, current: 5) == 62 && punctBits(for: .custom, current: 5) == 5 && punctBits(for: .asRecognized, current: 0) == 63, "punct: режим выставляет галочки")
+check(punctToggled(63, .final) == 62 && punctMode(bits: punctToggled(62, .commas)) == .custom && punctToggled(0, .capital) == 32 && punctToggled(punctToggled(63, .inner), .inner) == 63, "punct: ручная галочка → «свой набор»")
+check(PunctBit.allCases.map { $0.rawValue }.reduce(0, |) == 63, "punct: шесть битов покрывают маску")
+check(UserDefaults.standard.object(forKey: "punctBits") != nil || Settings.punctBits == 63, "punct: по умолчанию «как распознано»")
+Loc.current = .ru
+check(T.Strings.punctNoFinal == "Без точки в конце" && T.Strings.menuPunct == "Знаки препинания", "punct: русские строки")
+Loc.current = .en
+check(T.Strings.punctNoFinal == "No period at the end" && T.Strings.punctQE == "Question and exclamation marks", "punct: английские строки")
+Loc.current = .ru
+
+// ---- Локализация ----
+check(Loc.systemUILang(preferred: ["ru-RU", "en-US"]) == .ru, "loc: ru → русский")
+for l in ["uk-UA", "be-BY", "kk-KZ", "uk"] { check(Loc.systemUILang(preferred: [l]) == .ru, "loc: \(l) → русский") }
+for l in ["en-US", "de-DE", "ja-JP", "zh-Hans-CN", "fr"] { check(Loc.systemUILang(preferred: [l]) == .en, "loc: \(l) → English") }
+check(Loc.systemUILang(preferred: []) == .en, "loc: пусто → English")
+check(Loc.systemUILang(preferred: ["en-US", "ru-RU"]) == .en, "loc: решает первый язык")
+check(Loc.resolve(pref: "ru", preferred: ["en-US"]) == .ru && Loc.resolve(pref: "en", preferred: ["ru-RU"]) == .en, "loc: явный выбор сильнее системного")
+check(Loc.resolve(pref: "auto", preferred: ["ru-RU"]) == .ru && Loc.resolve(pref: "мусор", preferred: ["de"]) == .en, "loc: auto и мусор → по системе")
+check(Loc.base("pt_BR") == "pt" && Loc.base("zh-Hans-CN") == "zh" && Loc.base("RU") == "ru", "loc: base()")
+let sup: (String) -> Bool = { ["en", "ru", "de", "ja", "uk"].contains($0) }
+check(Loc.defaultDictationCode(preferred: ["de-DE", "en-US"], supported: sup) == "de", "dict: de → de")
+check(Loc.defaultDictationCode(preferred: ["xx-XX", "ja-JP"], supported: sup) == "ja", "dict: неизвестный пропускается, берётся следующий")
+check(Loc.defaultDictationCode(preferred: ["xx"], supported: sup) == "en" && Loc.defaultDictationCode(preferred: [], supported: sup) == "en", "dict: нет модели → English")
+check(Loc.initialLanguage(existing: "ja", hadPriorUse: true, preferred: ["de"], supported: sup) == nil, "initial: выбранный язык не трогаем")
+check(Loc.initialLanguage(existing: nil, hadPriorUse: true, preferred: ["de"], supported: sup) == "ru", "initial: прежний пользователь без ключа остаётся на ru")
+check(Loc.initialLanguage(existing: nil, hadPriorUse: false, preferred: ["de-AT"], supported: sup) == "de", "initial: новый пользователь → системный")
+Loc.current = .en
+check(T.Strings.menuQuit == "Quit Dictator" && secureInputDisplay(enabled: true, holderName: "Terminal")?.title == "Keys are blocked: secure input in “Terminal”", "loc: английские строки")
+Loc.current = .ru
+check(T.Strings.menuQuit == "Выйти из Dictator", "loc: русские строки")
+check(Settings.soundSet == "default" || Settings.soundSet == "off" || ["walkie", "click", "glass"].contains(Settings.soundSet), "sounds: набор определён")
+
+// ---- Расшифровка файла ----
+check(clock(0) == "0:00" && clock(59.4) == "0:59" && clock(187) == "3:07" && clock(3599.6) == "1:00:00" && clock(3723) == "1:02:03" && clock(-5) == "0:00", "clock: m:ss и h:mm:ss")
+Loc.current = .ru
+check(T.Strings.menuTranscribe == "Расшифровать файл…" && T.Strings.tfErrNoAudio.contains("звуковой дорожки"), "loc: расшифровка, русский")
+Loc.current = .en
+check(T.Strings.menuTranscribe == "Transcribe file…" && T.Strings.tfFmtSrt.contains("SRT") && T.Strings.tfFmtJson == "JSON (.json)", "loc: расшифровка, английский")
+Loc.current = .ru
+
+print(failures == 0 ? "ALL TESTS PASSED" : "\(failures) FAILED")
+exit(failures == 0 ? 0 : 1)

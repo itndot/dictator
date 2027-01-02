@@ -24,16 +24,16 @@ final class Updater: NSObject, SPUUpdaterDelegate {
         guard let c = controller else {
             let a = NSAlert(); a.messageText = T.Strings.updatesNotConfigured; a.informativeText = T.Strings.updatesNotConfiguredInfo; a.runModal(); return
         }
-        AppLog.i("обновления: проверка запущена")
+        AppLog.i("updates: check started")
         c.checkForUpdates(nil)
     }
 
     // MARK: делегат — только для лога
-    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) { AppLog.i("обновления: найдена версия \(item.displayVersionString) (build \(item.versionString))") }
-    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) { AppLog.i("обновления: новых версий нет") }
-    func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) { AppLog.e("обновления: ошибка: \(error.localizedDescription)") }
-    func updater(_ updater: SPUUpdater, willInstallUpdate item: SUAppcastItem) { AppLog.i("обновления: установка версии \(item.displayVersionString)") }
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) { AppLog.i("updates: found version \(item.displayVersionString) (build \(item.versionString))") }
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) { AppLog.i("updates: no new version") }
+    func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) { AppLog.e("updates: error: \(error.localizedDescription)") }
+    func updater(_ updater: SPUUpdater, willInstallUpdate item: SUAppcastItem) { AppLog.i("updates: installing version \(item.displayVersionString)") }
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
-        if let error { AppLog.w("обновления: цикл завершён с ошибкой: \(error.localizedDescription)") }
+        if let error { AppLog.w("updates: cycle finished with error: \(error.localizedDescription)") }
     }
 }
