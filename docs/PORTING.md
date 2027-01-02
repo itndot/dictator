@@ -33,7 +33,8 @@
 - Windows: `RegisterHotKey` (крейт global-hotkey), трей — tray-icon/muda, вставка — `SendInput`, звук — cpal/WASAPI, автозапуск — `HKCU\…\Run`. Плашка — winit + softbuffer + tiny-skia, окно `WS_EX_NOACTIVATE|TOOLWINDOW`, click-through.
 - Linux X11: `XGrabKey` (x11rb, поток блокируется в `wait_for_event` — без опроса), вставка XTEST (Ctrl+V; Ctrl+Shift+V по `WM_CLASS` терминалов), плашка — override-redirect, трей — StatusNotifierItem (ksni, без GTK), звук — cpal/ALSA (через pulse/pipewire-alsa), автозапуск — `~/.config/autostart`.
 - Linux Wayland: глобальная клавиша через XDG GlobalShortcuts portal (zbus; **не проверено** — в CI нет композитора), запасной путь — `dictator --toggle` (unix-сокет) по горячей клавише композитора; вставка — `wtype`/`ydotool`, иначе только копирование + уведомление.
-- Не сделано: определение парольных полей, вставка в окна с повышенными правами (UIPI), автообновление, подпись Authenticode, сохранение не-текстового содержимого буфера, blur/Mica и тень плашки.
+- С 0.5.1-beta: паритет с macOS 0.5.1 — знаки препинания, компактное меню, «Расшифровать файл…» (`src/decode.rs`, `src/filejob.rs`, ядро `longform`/`transcript`), язык файла (автоопределение tinylid), язык интерфейса, отчёт, автообновление (`src/update.rs`, `src/install.rs`; подпись Ed25519 тем же ключом, что у Sparkle). Подробности и таблица — в [apps/desktop/README.md](../apps/desktop/README.md), выпуск — в [RELEASE.md](RELEASE.md).
+- Не сделано: определение парольных полей, вставка в окна с повышенными правами (UIPI), подпись Authenticode, сохранение не-текстового содержимого буфера, blur/Mica и тень плашки, окно результата и перетаскивание файла (результат сохраняется рядом с файлом), наборы звуков macOS.
 
 ## Windows (план, не проверено)
 - Язык: **Rust + windows-rs**, линковка с `dictator-core` как с крейтом (без FFI).
