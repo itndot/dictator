@@ -12,11 +12,13 @@ pub struct Engine {
     models: Option<Models>,
     file: String,
     threads: usize,
+    /// Определитель языка (tinylid) — грузится при первом определении.
+    pub(crate) lid: Option<tinyasr::lid::Model>,
 }
 
 impl Engine {
     pub fn new(dir: impl Into<PathBuf>) -> Engine {
-        Engine { dirs: vec![dir.into()], models: None, file: String::new(), threads: 0 }
+        Engine { dirs: vec![dir.into()], models: None, file: String::new(), threads: 0, lid: None }
     }
     /// Дополнительный каталог поиска моделей (после основного): например, модели внутри бандла приложения.
     pub fn add_dir(&mut self, dir: impl Into<PathBuf>) { self.dirs.push(dir.into()); }

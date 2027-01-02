@@ -2,6 +2,7 @@
 pub mod capture;
 pub mod engine;
 pub mod ffi;
+pub mod langid;
 pub mod longform;
 pub mod machine;
 pub mod punct;
