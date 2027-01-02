@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Описание версии dist-extra/release-notes/<v>.md (секции <!-- ru --> и <!-- en -->).
-  release-notes.py combined <v>          → markdown для окна обновления Sparkle и GitHub Release (ru, затем en)
+  release-notes.py combined <v>          → markdown для окна обновления Sparkle и GitHub Release (только английский)
   release-notes.py site <v> <html> <ru|en> → подставляет версию, дату и «Что нового» между маркерами <!--REL:…--> в странице сайта"""
 import datetime, html, os, re, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -8,10 +8,14 @@ MONTHS_RU = "января февраля марта апреля мая июня
 MONTHS_EN = "January February March April May June July August September October November December".split()
 
 def sections(v):
-    t = open(os.path.join(root, "dist-extra/release-notes", v + ".md"), encoding="utf-8").read()
-    m = re.search(r"<!--\s*ru\s*-->(.*?)<!--\s*en\s*-->(.*)", t, re.S)
-    if not m: sys.exit("в файле описания нужны секции <!-- ru --> и <!-- en -->")
-    return {"ru": m.group(1).strip(), "en": m.group(2).strip()}
+    """Описание версии — только по-английски (<v>.md); русский текст нужен лишь лендингу (<v>.site-ru.md, в заметки не попадает)."""
+    d = os.path.join(root, "dist-extra/release-notes")
+    en = open(os.path.join(d, v + ".md"), encoding="utf-8").read()
+    m = re.search(r"<!--\s*en\s*-->(.*)", en, re.S)   # старые описания (до 0.5.1) двуязычные
+    en = (m.group(1) if m else en).strip()
+    ru_path = os.path.join(d, v + ".site-ru.md")
+    ru = open(ru_path, encoding="utf-8").read().strip() if os.path.exists(ru_path) else en
+    return {"ru": ru, "en": en}
 
 def bullets(md): return [re.sub(r"^-\s+", "", l) for l in md.splitlines() if l.startswith("- ")]
 def inline(s):
@@ -19,7 +23,7 @@ def inline(s):
     return re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
 
 def combined(v):
-    s = sections(v); return s["ru"] + "\n\n---\n\n" + s["en"] + "\n"
+    return sections(v)["en"] + "\n"
 
 def site(v, path, lang):
     d = datetime.date.today()
