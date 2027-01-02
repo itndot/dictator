@@ -102,4 +102,21 @@ if missing:
     print("missing:", missing); sys.exit(1)
 PY
 if grep -q -E "Привет|бэкенд" "$LOG"; then fail "dictated text leaked into the log"; fi
+
+# The file job inside the running shell (overlay progress, saving next to the source). Two more copies: --allow-multiple.
+step "file job in the GUI shell (the same path as the tray item, without the dialog)"
+cp "$HERE/../../../testdata/ru1.mp3" "$W/voice.mp3"
+FLOG="$ART/file-job.log"
+timeout 120 "$BIN" --open-file "$W/voice.mp3" --no-tray --no-hotkey --no-sound --stderr-log --insert stdout --exit-after --allow-multiple > "$ART/file-job-stdout.txt" 2> "$FLOG"
+grep -q "^TRANSCRIBED: " "$ART/file-job-stdout.txt" || { tail -20 "$FLOG"; fail "the file job did not finish"; }
+[ -s "$W/voice.txt" ] || fail "transcript was not saved next to the source file"
+python3 -I - "$W/voice.txt" <<'PY' || fail "file job: expected words are missing"
+import sys
+t = open(sys.argv[1], encoding="utf-8").read().lower()
+missing = [w for w in ("привет", "логи", "миграци") if w not in t]
+if missing:
+    print("missing:", missing); sys.exit(1)
+PY
+cp "$W/voice.txt" "$ART/file-job-transcript.txt"
+if grep -q -E "Привет|логи" "$FLOG"; then fail "transcript text leaked into the log"; fi
 echo "E2E OK"
